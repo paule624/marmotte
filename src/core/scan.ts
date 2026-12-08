@@ -1,0 +1,145 @@
+import {
+  builtinRules, cachesForOs, dirMatcher, matchProjectDir, needsInnerLook,
+  type ProjectRule, type Rules, type Safety,
+} from "./rules";
+import { skipWhileWalking } from "./protected";
+import { path, type Sys } from "./sys";
+
+/** One Leftover: a folder that can be removed and regenerated. */
+export interface Finding {
+  path: string;
+  kind: "project" | "cache";
+  ruleId: string;
+  ruleName: string;
+  ecosystem: string;
+  safety: Safety;
+  /** What brings it back, in words: a command, or "Rebuilds on the next build". */
+  hint: string;
+  /** The folder that holds it (for caches, the cache folder itself). */
+  project: string;
+  sizeBytes: number;
+  /** Last time the project was touched, in seconds since the epoch. */
+  lastModified: number | null;
+}
+
+export interface ScanReport {
+  root: string;
+  findings: Finding[];
+  totalBytes: number;
+  dirsVisited: number;
+  /** `.nvmrc` and `.node-version` files met on the way: which Node versions are still asked for. */
+  nodeVersionFiles: string[];
+}
+
+export interface ScanOptions {
+  /** Folder names never entered (besides matched Leftovers). */
+  skipDirs: string[];
+  maxDepth: number;
+}
+
+const NODE_VERSION_FILES = [".nvmrc", ".node-version"];
+
+export const defaultScanOptions: ScanOptions = {
+  skipDirs: [".git", ".hg", ".svn", ".Trash", "Library", ".cache", ".local"],
+  maxDepth: 12,
+};
+
+/**
+ * Walk `root` and return every project Leftover under it. The walk goes one level at a time, so
+ * it costs one round trip to the system per level, whatever the number of folders.
+ * `onProgress` gets the number of folders visited so far.
+ */
+export async function scanProjects(
+  sys: Sys,
+  root: string,
+  opts: ScanOptions = defaultScanOptions,
+  onProgress: (dirs: number) => void = () => {},
+  rules: Rules = builtinRules(),
+): Promise<ScanReport> {
+  const isCandidate = dirMatcher(rules);
+  const skip = new Set(opts.skipDirs);
+  const matched: { path: string; rule: ProjectRule }[] = [];
+  let level = [root];
+  const nodeVersionFiles: string[] = [];
+  let visited = 0;
+
+  for (let depth = 0; level.length > 0 && depth < opts.maxDepth; depth++) {
+    const listings = await sys.list(level);
+    visited += level.length;
+    onProgress(visited);
+
+    const candidates: { dir: string; parentEntries: string[] }[] = [];
+    const next: string[] = [];
+    level.forEach((dir, i) => {
+      const entries = listings[i];
+      if (!entries) return;
+      const entryNames = entries.map((e) => e.name);
+      for (const e of entries) {
+        if (e.kind === "file" && NODE_VERSION_FILES.includes(e.name)) nodeVersionFiles.push(path.join(dir, e.name));
+        if (e.kind !== "dir" || skip.has(e.name) || skipWhileWalking(sys, dir, e.name)) continue;
+        const child = path.join(dir, e.name);
+        if (isCandidate(e.name)) candidates.push({ dir: child, parentEntries: entryNames });
+        else next.push(child);
+      }
+    });
+
+    // Rules that look inside the folder (a venv has pyvenv.cfg): list those folders in one go.
+    const inner = candidates.filter((c) => needsInnerLook(rules, path.name(c.dir)));
+    const innerListings = new Map<string, string[] | null>();
+    if (inner.length) {
+      const l = await sys.list(inner.map((c) => c.dir));
+      inner.forEach((c, i) => innerListings.set(c.dir, l[i]?.map((e) => e.name) ?? null));
+    }
+    for (const c of candidates) {
+      const rule = matchProjectDir(rules, c.dir, c.parentEntries, () => innerListings.get(c.dir) ?? null);
+      if (rule) matched.push({ path: c.dir, rule });
+      else next.push(c.dir);
+    }
+    level = next;
+  }
+
+  const sizes = await sys.dirSize(matched.map((m) => m.path));
+  const projectDirs = matched.map((m) => path.parent(m.path));
+  const stats = await sys.stat(projectDirs);
+  const findings: Finding[] = matched.map(({ path: p, rule }, i) => ({
+    path: p,
+    kind: "project",
+    ruleId: rule.id,
+    ruleName: rule.name,
+    ecosystem: rule.ecosystem,
+    safety: rule.safety,
+    hint: rule.wake.at(-1)?.run ?? "Rebuilds on the next build",
+    project: projectDirs[i],
+    sizeBytes: sizes[i],
+    lastModified: stats[i]?.mtime ?? null,
+  }));
+  return { ...report(root, findings.filter((f) => f.sizeBytes > 0), visited), nodeVersionFiles };
+}
+
+/** Size every known global cache that exists on this machine. */
+export async function scanCaches(sys: Sys, rules: Rules = builtinRules()): Promise<ScanReport> {
+  const all = cachesForOs(rules, sys).flatMap(({ rule, paths }) => paths.map((p) => ({ rule, p })));
+  const stats = await sys.stat(all.map((c) => c.p));
+  const present = all.filter((_, i) => stats[i]?.kind === "dir");
+  const presentStats = stats.filter((s) => s?.kind === "dir");
+  const sizes = await sys.dirSize(present.map((c) => c.p));
+  const findings: Finding[] = present.map(({ rule, p }, i) => ({
+    path: p,
+    kind: "cache",
+    ruleId: rule.id,
+    ruleName: rule.name,
+    ecosystem: rule.ecosystem,
+    safety: rule.safety,
+    hint: rule.regenerate,
+    project: p,
+    sizeBytes: sizes[i],
+    lastModified: presentStats[i]?.mtime ?? null,
+  }));
+  return report(sys.home, findings.filter((f) => f.sizeBytes > 0), 0);
+}
+
+function report(root: string, findings: Finding[], dirsVisited: number): ScanReport {
+  findings = [...findings];
+  findings.sort((a, b) => b.sizeBytes - a.sizeBytes);
+  return { root, findings, totalBytes: findings.reduce((s, f) => s + f.sizeBytes, 0), dirsVisited, nodeVersionFiles: [] };
+}

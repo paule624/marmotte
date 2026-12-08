@@ -1,136 +1,293 @@
-//! Tauri shell: exposes marmotte-core to the web UI. No logic lives here.
+//! The few things the TypeScript engine (src/core) cannot do from a web view: list and size
+//! folders fast, move them to the Trash, and run commands in a login shell.
+//! No Marmotte logic lives here: every rule and every safety check is in src/core.
 
-use marmotte_core::{
-    CleanMode, CleanOutcome, Dormitory, Finding, Project, Rules, ScanOptions, SleepRecord,
-    WakeCommand, clean, group_projects, scan_caches, scan_projects, sleep, wake, wake_plan,
-};
+use rayon::prelude::*;
 use serde::Serialize;
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, Emitter, Manager};
+use std::process::{Command, Stdio};
+use std::time::UNIX_EPOCH;
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Manager};
+use walkdir::WalkDir;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct ProjectView {
-    #[serde(flatten)]
-    project: Project,
-    wake: Vec<WakeCommand>,
+struct Info {
+    os: &'static str,
+    home: PathBuf,
+    data_dir: PathBuf,
 }
 
 #[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Overview {
-    root: PathBuf,
-    awake: Vec<ProjectView>,
-    sleeping: Vec<SleepRecord>,
-    caches: Vec<Finding>,
-    dirs_visited: u64,
+#[serde(rename_all = "lowercase")]
+enum Kind {
+    Dir,
+    File,
+    Symlink,
 }
 
-fn dormitory(app: &AppHandle) -> Result<Dormitory, String> {
-    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    Ok(Dormitory::load(&dir.join("dortoir.toml")))
+#[derive(Serialize)]
+struct Entry {
+    name: String,
+    kind: Kind,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    size: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mtime: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    id: Option<String>,
 }
 
-fn mode(permanent: bool) -> CleanMode {
-    if permanent || cfg!(target_os = "android") {
-        CleanMode::Delete
+#[derive(Serialize)]
+struct Stat {
+    kind: Kind,
+    mtime: u64,
+}
+
+#[derive(Serialize)]
+struct RunResult {
+    ok: bool,
+    output: String,
+}
+
+fn kind(t: std::fs::FileType) -> Kind {
+    if t.is_symlink() {
+        Kind::Symlink
+    } else if t.is_dir() {
+        Kind::Dir
     } else {
-        CleanMode::Trash
+        Kind::File
     }
 }
 
 #[tauri::command]
-fn default_root() -> Option<String> {
+fn sys_info(app: AppHandle) -> Result<Info, String> {
     #[cfg(target_os = "android")]
-    let root = Some(PathBuf::from("/storage/emulated/0"));
+    let home = PathBuf::from("/storage/emulated/0");
     #[cfg(not(target_os = "android"))]
-    let root = dirs::home_dir();
-    root.map(|p| p.to_string_lossy().into_owned())
+    let home = dirs::home_dir().ok_or("no home folder")?;
+    Ok(Info {
+        os: std::env::consts::OS,
+        home,
+        data_dir: app.path().app_data_dir().map_err(|e| e.to_string())?,
+    })
 }
 
-/// Scan `root`: projects that could sleep, projects asleep, and shared caches.
-/// Emits `scan-progress` with the number of folders visited.
+/// The entries of each folder. With `details`, also their size, mtime and identity (one more
+/// stat per entry, so only the duplicate finder asks for it).
 #[tauri::command]
-async fn scan(app: AppHandle, root: String) -> Result<Overview, String> {
-    let mut dorm = dormitory(&app)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let rules = Rules::builtin();
-        let root = PathBuf::from(root);
-        let report = scan_projects(&rules, &root, &ScanOptions::default(), |n| {
-            let _ = app.emit("scan-progress", n);
-        });
-        let projects = group_projects(&report.findings, &root);
+async fn sys_list(dirs: Vec<PathBuf>, details: Option<bool>) -> Vec<Option<Vec<Entry>>> {
+    let details = details.unwrap_or(false);
+    blocking(move || {
+        dirs.par_iter()
+            .map(|d| {
+                let rd = std::fs::read_dir(d).ok()?;
+                Some(
+                    rd.flatten()
+                        .filter_map(|e| {
+                            let mut entry = Entry {
+                                kind: kind(e.file_type().ok()?),
+                                name: e.file_name().to_string_lossy().into_owned(),
+                                size: None,
+                                mtime: None,
+                                id: None,
+                            };
+                            if details && let Ok(m) = e.metadata() {
+                                entry.size = Some(m.len());
+                                entry.mtime = Some(secs(&m));
+                                entry.id = identity(&m);
+                            }
+                            Some(entry)
+                        })
+                        .collect(),
+                )
+            })
+            .collect()
+    })
+    .await
+}
 
-        // A sleeping project that has its folders back was woken by hand: forget it.
-        let before = dorm.records.len();
-        dorm.records
-            .retain(|r| !projects.iter().any(|p| p.root == r.project) && r.project.exists());
-        if dorm.records.len() != before {
-            dorm.save()?;
-        }
+fn secs(m: &std::fs::Metadata) -> u64 {
+    m.modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
 
-        Ok(Overview {
-            awake: projects
-                .into_iter()
-                .map(|p| ProjectView {
-                    wake: wake_plan(&rules, &p),
-                    project: p,
+/// Two paths with the same identity are the same file (hard links): no space to gain.
+#[cfg(unix)]
+fn identity(m: &std::fs::Metadata) -> Option<String> {
+    use std::os::unix::fs::MetadataExt;
+    Some(format!("{}:{}", m.dev(), m.ino()))
+}
+
+#[cfg(not(unix))]
+fn identity(_: &std::fs::Metadata) -> Option<String> {
+    None
+}
+
+/// BLAKE3 of each file, or of its first `first_bytes` bytes.
+#[tauri::command]
+async fn sys_hash(files: Vec<PathBuf>, first_bytes: Option<u64>) -> Vec<Option<String>> {
+    blocking(move || {
+        files
+            .par_iter()
+            .map(|f| {
+                let file = std::fs::File::open(f).ok()?;
+                let mut hasher = blake3::Hasher::new();
+                match first_bytes {
+                    Some(n) => {
+                        let mut buf = Vec::new();
+                        std::io::Read::read_to_end(&mut std::io::Read::take(file, n), &mut buf)
+                            .ok()?;
+                        hasher.update(&buf);
+                    }
+                    None => {
+                        std::io::copy(&mut std::io::BufReader::new(file), &mut hasher).ok()?;
+                    }
+                }
+                Some(hasher.finalize().to_hex().to_string())
+            })
+            .collect()
+    })
+    .await
+}
+
+#[tauri::command]
+async fn sys_stat(paths: Vec<PathBuf>) -> Vec<Option<Stat>> {
+    blocking(move || {
+        paths
+            .par_iter()
+            .map(|p| {
+                let m = std::fs::symlink_metadata(p).ok()?;
+                Some(Stat {
+                    kind: kind(m.file_type()),
+                    mtime: secs(&m),
                 })
-                .collect(),
-            sleeping: dorm.records,
-            caches: scan_caches(&rules).findings,
-            dirs_visited: report.dirs_visited,
-            root,
-        })
+            })
+            .collect()
     })
     .await
-    .map_err(|e| e.to_string())?
-}
-
-/// Scan `root` again (never trust the UI with paths to delete), then put that project to sleep.
-#[tauri::command]
-async fn sleep_project(
-    app: AppHandle,
-    root: String,
-    permanent: bool,
-) -> Result<SleepRecord, String> {
-    let mut dorm = dormitory(&app)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let rules = Rules::builtin();
-        let root = PathBuf::from(root);
-        let report = scan_projects(&rules, &root, &ScanOptions::default(), |_| {});
-        let parent = root.parent().unwrap_or(Path::new("/"));
-        let project = group_projects(&report.findings, parent)
-            .into_iter()
-            .find(|p| p.root == root)
-            .ok_or("plus rien à endormir dans ce projet")?;
-        sleep(&rules, &mut dorm, &project, mode(permanent))
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-/// Run the project's wake commands. Emits `wake-log` with each output line.
-#[tauri::command]
-async fn wake_project(app: AppHandle, root: String) -> Result<(), String> {
-    let mut dorm = dormitory(&app)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        wake(&mut dorm, Path::new(&root), |line| {
-            let _ = app.emit("wake-log", line.to_string());
-        })
-    })
-    .await
-    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-async fn clean_caches(paths: Vec<String>, permanent: bool) -> Result<Vec<CleanOutcome>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
-        clean(&Rules::builtin(), &paths, mode(permanent))
+fn sys_read_text(path: PathBuf) -> Option<String> {
+    std::fs::read_to_string(path).ok()
+}
+
+#[tauri::command]
+fn sys_write_text(path: PathBuf, text: String) -> Result<(), String> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(path, text).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn sys_rename(from: PathBuf, to: PathBuf) -> Result<(), String> {
+    std::fs::rename(from, to).map_err(|e| e.to_string())
+}
+
+/// Bytes a folder really takes on disk (allocated blocks on Unix), without following symlinks.
+fn dir_size(path: &Path) -> u64 {
+    let files: Vec<_> = WalkDir::new(path)
+        .follow_links(false)
+        .into_iter()
+        .flatten()
+        .filter(|e| !e.file_type().is_dir())
+        .collect();
+    files
+        .par_iter()
+        .filter_map(|e| e.metadata().ok())
+        .map(|m| on_disk(&m))
+        .sum()
+}
+
+#[cfg(unix)]
+fn on_disk(m: &std::fs::Metadata) -> u64 {
+    use std::os::unix::fs::MetadataExt;
+    m.blocks() * 512
+}
+
+#[cfg(not(unix))]
+fn on_disk(m: &std::fs::Metadata) -> u64 {
+    m.len()
+}
+
+#[tauri::command]
+async fn sys_dir_size(dirs: Vec<PathBuf>) -> Vec<u64> {
+    blocking(move || dirs.par_iter().map(|d| dir_size(d)).collect()).await
+}
+
+#[tauri::command]
+async fn sys_remove(path: PathBuf, permanent: bool) -> Result<(), String> {
+    blocking(move || {
+        if permanent || cfg!(target_os = "android") {
+            let is_dir = std::fs::symlink_metadata(&path)
+                .map_err(|e| e.to_string())?
+                .is_dir();
+            return if is_dir {
+                std::fs::remove_dir_all(&path)
+            } else {
+                std::fs::remove_file(&path)
+            }
+            .map_err(|e| e.to_string());
+        }
+        #[cfg(not(target_os = "android"))]
+        return trash::delete(&path).map_err(|e| e.to_string());
+        #[cfg(target_os = "android")]
+        unreachable!()
     })
     .await
-    .map_err(|e| e.to_string())
+}
+
+/// Run `cmd` in a login shell, so a GUI app finds the same PATH as a terminal (nvm, Homebrew,
+/// Docker Desktop…). With `stream`, stdout and stderr go line by line to `on_line`.
+#[tauri::command]
+async fn sys_run(
+    cmd: String,
+    cwd: Option<PathBuf>,
+    stream: bool,
+    on_line: Channel<String>,
+) -> Result<RunResult, String> {
+    blocking(move || {
+        let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into());
+        let full = if stream { format!("{cmd} 2>&1") } else { cmd };
+        let mut c = Command::new(shell);
+        c.arg("-lc")
+            .arg(full)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        if let Some(dir) = cwd {
+            c.current_dir(dir);
+        }
+        let mut child = c
+            .spawn()
+            .map_err(|e| format!("could not start the shell: {e}"))?;
+        let mut output = String::new();
+        if let Some(out) = child.stdout.take() {
+            for line in BufReader::new(out).lines().map_while(Result::ok) {
+                if stream {
+                    let _ = on_line.send(line.clone());
+                }
+                output.push_str(&line);
+                output.push('\n');
+            }
+        }
+        let ok = child.wait().map_err(|e| e.to_string())?.success();
+        Ok(RunResult { ok, output })
+    })
+    .await
+}
+
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .expect("a blocking task panicked")
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -139,11 +296,16 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
-            default_root,
-            scan,
-            sleep_project,
-            wake_project,
-            clean_caches
+            sys_info,
+            sys_list,
+            sys_stat,
+            sys_read_text,
+            sys_write_text,
+            sys_rename,
+            sys_dir_size,
+            sys_hash,
+            sys_remove,
+            sys_run
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

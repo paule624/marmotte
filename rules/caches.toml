@@ -1,4 +1,4 @@
-# Caches globaux, à des emplacements connus. Voir rules/README.md.
+# Shared caches, at known locations. See rules/README.md.
 
 [[cache]]
 id = "xcode-derived-data"
@@ -7,7 +7,7 @@ ecosystem = "Apple"
 paths = ["~/Library/Developer/Xcode/DerivedData"]
 os = ["macos"]
 safety = "safe"
-regenerate = "Rebuild dans Xcode"
+regenerate = "Rebuilt by Xcode"
 
 [[cache]]
 id = "xcode-archives"
@@ -16,7 +16,7 @@ ecosystem = "Apple"
 paths = ["~/Library/Developer/Xcode/Archives"]
 os = ["macos"]
 safety = "caution"
-regenerate = "Impossible : archives des builds publiés (dSYM)"
+regenerate = "Cannot be regenerated: archives of shipped builds (dSYM)"
 
 [[cache]]
 id = "ios-device-support"
@@ -25,20 +25,20 @@ ecosystem = "Apple"
 paths = ["~/Library/Developer/Xcode/iOS DeviceSupport"]
 os = ["macos"]
 safety = "safe"
-regenerate = "Retéléchargé au prochain branchement d'un iPhone"
+regenerate = "Downloaded again next time an iPhone is plugged in"
 
 [[cache]]
 id = "core-simulator-caches"
-name = "Simulateurs iOS (caches)"
+name = "iOS Simulator caches"
 ecosystem = "Apple"
 paths = ["~/Library/Developer/CoreSimulator/Caches"]
 os = ["macos"]
 safety = "safe"
-regenerate = "Automatique"
+regenerate = "Automatic"
 
 [[cache]]
 id = "npm-cache"
-name = "Cache npm"
+name = "npm cache"
 ecosystem = "JavaScript"
 paths = ["~/.npm/_cacache"]
 os = ["macos", "linux"]
@@ -47,16 +47,16 @@ regenerate = "npm install"
 
 [[cache]]
 id = "pnpm-store"
-name = "Store pnpm"
+name = "pnpm store"
 ecosystem = "JavaScript"
 paths = ["~/Library/pnpm/store", "~/.local/share/pnpm/store"]
 os = ["macos", "linux"]
 safety = "safe"
-regenerate = "pnpm install (préférer « pnpm store prune »)"
+regenerate = "pnpm install (consider `pnpm store prune` instead)"
 
 [[cache]]
 id = "yarn-cache"
-name = "Cache Yarn"
+name = "Yarn cache"
 ecosystem = "JavaScript"
 paths = ["~/Library/Caches/Yarn", "~/.cache/yarn"]
 os = ["macos", "linux"]
@@ -65,7 +65,7 @@ regenerate = "yarn install"
 
 [[cache]]
 id = "bun-cache"
-name = "Cache Bun"
+name = "Bun cache"
 ecosystem = "JavaScript"
 paths = ["~/.bun/install/cache"]
 os = ["macos", "linux"]
@@ -83,7 +83,7 @@ regenerate = "cargo fetch"
 
 [[cache]]
 id = "gradle-caches"
-name = "Gradle (caches globaux)"
+name = "Gradle (global caches)"
 ecosystem = "JVM / Android"
 paths = ["~/.gradle/caches"]
 os = ["macos", "linux"]
@@ -101,7 +101,7 @@ regenerate = "mvn package"
 
 [[cache]]
 id = "pip-cache"
-name = "Cache pip"
+name = "pip cache"
 ecosystem = "Python"
 paths = ["~/Library/Caches/pip", "~/.cache/pip"]
 os = ["macos", "linux"]
@@ -110,7 +110,7 @@ regenerate = "pip install"
 
 [[cache]]
 id = "uv-cache"
-name = "Cache uv"
+name = "uv cache"
 ecosystem = "Python"
 paths = ["~/.cache/uv"]
 os = ["macos", "linux"]
@@ -119,7 +119,7 @@ regenerate = "uv sync"
 
 [[cache]]
 id = "go-build-cache"
-name = "Cache de build Go"
+name = "Go build cache"
 ecosystem = "Go"
 paths = ["~/Library/Caches/go-build", "~/.cache/go-build"]
 os = ["macos", "linux"]
@@ -128,8 +128,8 @@ regenerate = "go build"
 
 [[cache]]
 id = "homebrew-cache"
-name = "Cache Homebrew"
-ecosystem = "Système"
+name = "Homebrew cache"
+ecosystem = "System"
 paths = ["~/Library/Caches/Homebrew"]
 os = ["macos"]
 safety = "safe"
@@ -137,18 +137,31 @@ regenerate = "brew install"
 
 [[cache]]
 id = "android-avd"
-name = "Émulateurs Android (AVD)"
+name = "Android emulators (AVD)"
 ecosystem = "JVM / Android"
 paths = ["~/.android/avd"]
 os = ["macos", "linux"]
 safety = "caution"
-regenerate = "Recréer l'émulateur dans Android Studio"
+regenerate = "Recreate the emulator in Android Studio"
 
 [[cache]]
 id = "flutter-pub-cache"
-name = "Cache pub (Dart/Flutter)"
+name = "pub cache (Dart/Flutter)"
 ecosystem = "Flutter / Dart"
 paths = ["~/.pub-cache"]
 os = ["macos", "linux"]
 safety = "safe"
 regenerate = "dart pub get"
+
+# --- Video ---
+[[cache]]
+id = "adobe-media-cache"
+name = "Adobe media cache"
+ecosystem = "Premiere Pro"
+paths = [
+  "~/Library/Application Support/Adobe/Common/Media Cache Files",
+  "~/Library/Application Support/Adobe/Common/Media Cache",
+]
+os = ["macos"]
+safety = "safe"
+regenerate = "Rebuilt by Premiere Pro and After Effects when you open a project"

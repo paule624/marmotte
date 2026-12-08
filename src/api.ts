@@ -1,70 +1,32 @@
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
-import { mockOverview } from "./mock";
+/** What the UI calls. In Tauri, the TypeScript engine (src/core) runs here, in the web view. */
+import type { CleanOutcome } from "./core/clean";
+import { Engine, type Overview, type ProjectView } from "./core/engine";
+import type { SleepRecord } from "./core/sleep";
+import type { DuplicateReport } from "./core/duplicates";
+import { mockDuplicates, mockOverview } from "./mock";
+import { tauriSys } from "./tauri-sys";
 
-export type Safety = "safe" | "caution";
-
-/** A folder a dev tool left behind (node_modules, target, a cache…). */
-export interface Finding {
-  path: string;
-  kind: "project" | "cache";
-  ruleId: string;
-  ruleName: string;
-  ecosystem: string;
-  safety: Safety;
-  hint: string;
-  project: string;
-  sizeBytes: number;
-  lastModified: number | null;
-}
-
-export interface WakeCommand {
-  cwd: string;
-  run: string;
-}
-
-export interface Project {
-  root: string;
-  name: string;
-  isGit: boolean;
-  lastActivity: number | null;
-  ecosystems: string[];
-  findings: Finding[];
-  totalBytes: number;
-  wake: WakeCommand[];
-}
-
-export interface SleepRecord {
-  project: string;
-  name: string;
-  ecosystems: string[];
-  sleptAt: number;
-  freedBytes: number;
-  removed: string[];
-  wake: WakeCommand[];
-}
-
-export interface Overview {
-  root: string;
-  awake: Project[];
-  sleeping: SleepRecord[];
-  caches: Finding[];
-  dirsVisited: number;
-}
-
-export interface CleanOutcome {
-  path: string;
-  ok: boolean;
-  error: string | null;
-}
+export type { CleanOutcome } from "./core/clean";
+export type { DockerFootprint, DockerPantryItem } from "./core/docker";
+export type { Overview } from "./core/engine";
+export type { Safety } from "./core/rules";
+export type { Finding } from "./core/scan";
+export type { SleepRecord, SleptItem, WakeCommand } from "./core/sleep";
+export type { ToolchainItem } from "./core/toolchains";
+export type { DuplicateGroup, DuplicateReport } from "./core/duplicates";
+/** A project as the UI shows it: with its wake commands. */
+export type Project = ProjectView;
 
 /** False when the UI runs in a plain browser (`pnpm dev`): we then use fake data. */
 export const inTauri = "__TAURI_INTERNALS__" in window;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+let engine: Promise<Engine> | null = null;
+const getEngine = () => (engine ??= tauriSys().then((sys) => new Engine(sys)));
+
 export async function defaultRoot(): Promise<string> {
   if (!inTauri) return "/Users/demo/dev";
-  return (await invoke<string | null>("default_root")) ?? "/";
+  return (await getEngine()).sys.home;
 }
 
 export async function pickFolder(): Promise<string | null> {
@@ -79,12 +41,7 @@ export async function scan(root: string, onProgress: (dirs: number) => void): Pr
     await wait(500);
     return mockOverview(root);
   }
-  const unlisten = await listen<number>("scan-progress", (e) => onProgress(e.payload));
-  try {
-    return await invoke<Overview>("scan", { root });
-  } finally {
-    unlisten();
-  }
+  return (await getEngine()).overview(root, onProgress);
 }
 
 export async function sleepProject(p: Project, permanent: boolean): Promise<SleepRecord> {
@@ -98,34 +55,75 @@ export async function sleepProject(p: Project, permanent: boolean): Promise<Slee
       freedBytes: p.totalBytes,
       removed: p.findings.map((f) => f.path),
       wake: p.wake,
+      items: [
+        ...p.findings.map((f) => ({ kind: f.ruleName, label: f.path.slice(p.root.length + 1), sizeBytes: f.sizeBytes })),
+        ...(p.docker?.images.map((i) => ({ kind: "Docker image", label: i.name, sizeBytes: i.sizeBytes })) ?? []),
+      ],
     };
   }
-  return invoke<SleepRecord>("sleep_project", { root: p.root, permanent });
+  return (await getEngine()).sleepProject(p.root, permanent);
 }
 
 export async function wakeProject(root: string, onLine: (line: string) => void): Promise<void> {
   if (!inTauri) {
-    for (const l of ["$ pnpm install  (" + root + ")", "Lockfile is up to date", "Packages: +1243", "Done in 14.2s"]) {
+    for (const l of ["$ pnpm install  (" + root + ")", "Lockfile is up to date, resolution step is skipped", "Packages: +1243", "Done in 14.2s"]) {
       await wait(350);
       onLine(l);
     }
     return;
   }
-  const unlisten = await listen<string>("wake-log", (e) => onLine(e.payload));
-  try {
-    await invoke("wake_project", { root });
-  } finally {
-    unlisten();
-  }
+  return (await getEngine()).wakeProject(root, onLine);
 }
 
 export async function cleanCaches(paths: string[], permanent: boolean): Promise<CleanOutcome[]> {
   if (!inTauri) return paths.map((path) => ({ path, ok: true, error: null }));
-  return invoke<CleanOutcome[]>("clean_caches", { paths, permanent });
+  return (await getEngine()).cleanCaches(paths, permanent);
 }
 
+export async function emptyDocker(id: string): Promise<void> {
+  if (!inTauri) return void (await wait(400));
+  return (await getEngine()).emptyDocker(id);
+}
+
+export async function removeToolchain(id: string, permanent: boolean): Promise<void> {
+  if (!inTauri) return void (await wait(400));
+  return (await getEngine()).removeToolchain(id, permanent);
+}
+
+export async function findDuplicates(root: string, onProgress: (files: number) => void): Promise<DuplicateReport> {
+  if (!inTauri) {
+    for (const n of [1200, 5400, 9800]) {
+      await wait(250);
+      onProgress(n);
+    }
+    return mockDuplicates(root);
+  }
+  return (await getEngine()).findDuplicates(root, onProgress);
+}
+
+export async function removeDuplicate(keep: string, copy: string, permanent: boolean): Promise<void> {
+  if (!inTauri) return void (await wait(200));
+  return (await getEngine()).removeDuplicate(keep, copy, permanent);
+}
+
+/** Open a file with its default app (a video in QuickTime, a photo in Preview…). */
+export async function openFile(path: string) {
+  if (!inTauri) return;
+  try {
+    const { openPath } = await import("@tauri-apps/plugin-opener");
+    await openPath(path);
+  } catch (e) {
+    console.error("open", path, e);
+  }
+}
+
+/** Show a file or folder in the Finder. Errors go to the console: nothing to undo. */
 export async function reveal(path: string) {
   if (!inTauri) return;
-  const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
-  await revealItemInDir(path);
+  try {
+    const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
+    await revealItemInDir(path);
+  } catch (e) {
+    console.error("reveal", path, e);
+  }
 }

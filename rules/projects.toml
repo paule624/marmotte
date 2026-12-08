@@ -1,6 +1,6 @@
-# Ce que les projets laissent derrière eux. Voir rules/README.md.
-# `wake` : comment réveiller le projet. La première étape dont le fichier `if` existe est lancée.
-# `wake = []` : rien à lancer, ça se reconstruit au prochain build.
+# What projects leave behind. See rules/README.md.
+# `wake`: how to wake the project up. The first step whose `if` file exists is run.
+# `wake = []`: nothing to run, it rebuilds on the next build.
 
 # --- JavaScript / TypeScript ---
 [[project]]
@@ -85,7 +85,7 @@ wake = []
 # --- Python ---
 [[project]]
 id = "python-venv"
-name = "Environnement virtuel Python"
+name = "Python virtualenv (.venv)"
 ecosystem = "Python"
 dir = ".venv"
 inner_markers = ["pyvenv.cfg"]
@@ -99,7 +99,7 @@ wake = [
 
 [[project]]
 id = "python-venv-plain"
-name = "Environnement virtuel Python (venv)"
+name = "Python virtualenv (venv)"
 ecosystem = "Python"
 dir = "venv"
 inner_markers = ["pyvenv.cfg"]
@@ -275,3 +275,72 @@ ecosystem = "Terraform"
 dir = ".terraform"
 safety = "safe"
 wake = [{ run = "terraform init" }]
+
+# --- Video, photo (for creatives) ---
+# Final Cut Pro: each event folder in a .fcpbundle library holds CurrentVersion.fcpevent.
+[[project]]
+id = "fcp-render-files"
+name = "Final Cut Pro (Render Files)"
+ecosystem = "Final Cut Pro"
+dir = "Render Files"
+markers = ["CurrentVersion.fcpevent"]
+safety = "safe"
+wake = []
+
+[[project]]
+id = "fcp-transcoded-media"
+name = "Final Cut Pro (proxies, optimized media)"
+ecosystem = "Final Cut Pro"
+dir = "Transcoded Media"
+markers = ["CurrentVersion.fcpevent"]
+safety = "safe"
+wake = []
+
+# Premiere Pro writes its previews next to the project file by default.
+[[project]]
+id = "premiere-video-previews"
+name = "Premiere Pro (video previews)"
+ecosystem = "Premiere Pro"
+dir = "Adobe Premiere Pro Video Previews"
+markers = ["*.prproj"]
+safety = "safe"
+wake = []
+
+[[project]]
+id = "premiere-audio-previews"
+name = "Premiere Pro (audio previews)"
+ecosystem = "Premiere Pro"
+dir = "Adobe Premiere Pro Audio Previews"
+markers = ["*.prproj"]
+safety = "safe"
+wake = []
+
+# Lightroom Classic: "<Catalog> Previews.lrdata" next to "<Catalog>.lrcat". Smart previews first:
+# their name also ends with "Previews.lrdata".
+[[project]]
+id = "lightroom-smart-previews"
+name = "Lightroom (smart previews)"
+ecosystem = "Lightroom"
+dir = "*Smart Previews.lrdata"
+markers = ["*.lrcat"]
+safety = "safe"
+wake = []
+
+[[project]]
+id = "lightroom-previews"
+name = "Lightroom (previews)"
+ecosystem = "Lightroom"
+dir = "*Previews.lrdata"
+markers = ["*.lrcat"]
+safety = "safe"
+wake = []
+
+# DaVinci Resolve puts its render cache in a CacheClip folder inside the first Media Storage
+# location, wherever that is.
+[[project]]
+id = "resolve-cacheclip"
+name = "DaVinci Resolve (render cache)"
+ecosystem = "DaVinci Resolve"
+dir = "CacheClip"
+safety = "safe"
+wake = []

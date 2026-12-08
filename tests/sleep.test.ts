@@ -1,0 +1,95 @@
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test } from "vitest";
+import { Engine } from "../src/core/engine";
+import { groupProjects } from "../src/core/projects";
+import { scanProjects } from "../src/core/scan";
+import { Burrow, sleep, wake, wakePlan } from "../src/core/sleep";
+import { sandbox, touch } from "./helpers";
+
+test("groups a monorepo under its git root and plans one install", async () => {
+  const { root, sys } = sandbox();
+  const repo = join(root, "mono");
+  mkdirSync(join(repo, ".git"), { recursive: true });
+  touch(join(repo, "package.json"), 10);
+  touch(join(repo, "pnpm-lock.yaml"), 10);
+  touch(join(repo, "node_modules/a.js"), 10_000);
+  touch(join(repo, "apps/web/package.json"), 10);
+  touch(join(repo, "apps/web/node_modules/b.js"), 10_000);
+  touch(join(repo, "apps/web/.next/cache/x"), 10_000);
+
+  const report = await scanProjects(sys, root);
+  const projects = await groupProjects(sys, report.findings, root);
+  expect(projects).toHaveLength(1);
+  expect(projects[0].root).toBe(repo);
+  expect(projects[0].isGit).toBe(true);
+  expect(projects[0].findings).toHaveLength(3);
+  // One pnpm install at the root; .next rebuilds itself.
+  expect(await wakePlan(sys, projects[0])).toEqual([{ cwd: repo, run: "pnpm install" }]);
+});
+
+test("sleep then wake round trip", async () => {
+  const { root, sys } = sandbox();
+  const proj = join(root, "app");
+  touch(join(proj, "package.json"), 10);
+  touch(join(proj, "node_modules/x.js"), 10_000);
+
+  const [project] = await groupProjects(sys, (await scanProjects(sys, root)).findings, root);
+  const store = join(root, "data/burrow.toml");
+  const record = await sleep(sys, await Burrow.open(sys, store), project, true);
+  expect(existsSync(join(proj, "node_modules"))).toBe(false);
+  expect(record.freedBytes).toBeGreaterThan(0);
+  expect(record.items).toEqual([{ kind: "node_modules", label: "node_modules", sizeBytes: record.freedBytes }]);
+  expect(record.wake[0].run).toBe("npm install");
+
+  // Survives a restart.
+  const burrow = await Burrow.open(sys, store);
+  expect(burrow.get(proj)?.items).toHaveLength(1);
+
+  // Swap the real command for one that works offline, then wake.
+  burrow.records[0].wake[0].run = "mkdir node_modules && echo awake";
+  const lines: string[] = [];
+  await wake(sys, burrow, proj, (l) => lines.push(l));
+  expect(existsSync(join(proj, "node_modules"))).toBe(true);
+  expect(lines).toContain("awake");
+  expect((await Burrow.open(sys, store)).get(proj)).toBeUndefined();
+});
+
+test("a failed wake keeps the project asleep", async () => {
+  const { root, sys } = sandbox();
+  const burrow = await Burrow.open(sys, join(root, "burrow.toml"));
+  burrow.records.push({
+    project: root, name: "x", ecosystems: [], sleptAt: 0, freedBytes: 1, removed: [],
+    wake: [{ cwd: root, run: "exit 3" }], items: [],
+  });
+  await expect(wake(sys, burrow, root, () => {})).rejects.toThrow(/failed/);
+  expect(burrow.get(root)).toBeDefined();
+});
+
+test("a worktree says which repository it belongs to", async () => {
+  const { root, sys } = sandbox();
+  const repo = join(root, "big-repo");
+  mkdirSync(join(repo, ".git/worktrees/agent-1"), { recursive: true });
+  const wt = join(repo, ".claude/worktrees/agent-1");
+  mkdirSync(wt, { recursive: true });
+  writeFileSync(join(wt, ".git"), `gitdir: ${join(repo, ".git/worktrees/agent-1")}\n`);
+  touch(join(wt, "package.json"), 10);
+  touch(join(wt, "node_modules/x.js"), 10_000);
+
+  const projects = await groupProjects(sys, (await scanProjects(sys, wt)).findings, wt);
+  expect(projects[0].root).toBe(wt);
+  expect(projects[0].worktreeOf).toBe("big-repo");
+});
+
+test("a burrow written by the Rust version (dortoir.toml) is migrated and read", async () => {
+  const { root, sys } = sandbox();
+  writeFileSync(join(root, "x"), "");
+  mkdirSync(sys.dataDir, { recursive: true });
+  writeFileSync(
+    join(sys.dataDir, "dortoir.toml"),
+    `[[sleeping]]\nproject = "${root}"\nname = "x"\necosystems = ["JavaScript"]\nsleptAt = 1700000000\nfreedBytes = 1234\nremoved = ["${root}/node_modules"]\n\n[[sleeping.wake]]\ncwd = "${root}"\nrun = "npm install"\n`,
+  );
+  const burrow = await new Engine(sys).burrow();
+  expect(existsSync(join(sys.dataDir, "burrow.toml"))).toBe(true);
+  expect(burrow.records[0]).toMatchObject({ name: "x", freedBytes: 1234, items: [], wake: [{ run: "npm install" }] });
+});

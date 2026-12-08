@@ -1,63 +1,70 @@
 # Marmotte
 
-**Marmotte endort les projets de dev qui dorment déjà, et les réveille quand tu en as besoin.**
+**Put the dev projects you're not working on to sleep. Wake them up when you need them.**
 
-Tu as 40 projets dans `~/dev`, tu travailles sur 4. Les 36 autres gardent leurs `node_modules`, `target`, `.venv`, `Pods` et `build` : des dizaines de Go. Marmotte les trouve, regarde depuis quand tu n'y as pas touché (dernier commit ou checkout), et propose de les **endormir** : leurs dossiers régénérables partent à la corbeille, et Marmotte retient la commande qui les ramène (`pnpm install`, `uv sync`, `pod install`…). Le jour où tu y reviens, **Réveiller** relance ces commandes pour toi.
+You have 40 projects in `~/dev` and you work on 4. The other 36 still hold their `node_modules`, `target`, `.venv`, `Pods` and `build` folders: tens of gigabytes. Marmotte finds them, checks when you last touched each one (last commit or checkout), and offers to **put them to sleep**: their regenerable folders go to the Trash, and Marmotte remembers the command that brings them back (`pnpm install`, `uv sync`, `pod install`…). The day you return to a project, **Wake up** runs those commands for you.
 
-Open source, macOS et Linux (Android expérimental), extensible par des recettes en TOML.
+Open source, macOS and Linux (Android experimental), extended through TOML recipes.
 
-![Marmotte](docs/apercu.png)
+![Marmotte](docs/preview.png)
 
-## Ce qui le distingue
+## What makes it different
 
-Les nettoyeurs (`npkill`, `kondo`, DaisyDisk, CleanMyMac) répondent à « qu'est-ce qui prend de la place ? » et suppriment. Marmotte répond à « sur quoi je ne travaille plus ? » et rend la suppression **réversible en un clic** :
+Cleaners (`npkill`, `kondo`, DaisyDisk, CleanMyMac) answer "what takes up space?" and delete. Marmotte answers "what am I not working on?" and makes deletion **reversible in one click**:
 
-- **Le projet, pas le dossier**, comme unité. Un monorepo pnpm est *un* projet, réveillé par *un* `pnpm install` à sa racine.
-- **L'inactivité, pas la taille**, comme critère : 1, 3 ou 6 mois sans commit.
-- **Le réveil**, qui n'existe nulle part ailleurs : Marmotte choisit la bonne commande d'après les lockfiles (`pnpm-lock.yaml` → `pnpm install`, `uv.lock` → `uv sync`…) et la lance dans ton shell de connexion, avec ton PATH.
+- **The project, not the folder.** A pnpm monorepo is *one* project, woken up by *one* `pnpm install` at its root.
+- **Inactivity, not size.** 1, 3 or 6 months without a commit.
+- **Docker too**: the images a project's compose file built go to sleep with it, and `docker compose build` brings them back.
+- **Not only code**: recipes for Final Cut Pro (render files, proxies), Premiere Pro (previews, media cache), Lightroom (previews) and DaVinci Resolve (render cache).
+- **Duplicates**: files stored twice or more, identical byte for byte (size, then a BLAKE3 hash). The oldest copy is kept, the others can go to the Trash.
+- **The Pantry** holds what belongs to no project: global caches, Docker build cache, Node versions no project asks for, iOS simulators whose runtime is gone, simulator runtimes older than the newest of their platform, Android emulator images no emulator uses.
+- **Waking up**, which no other tool does: Marmotte picks the right command from the lockfiles (`pnpm-lock.yaml` → `pnpm install`, `uv.lock` → `uv sync`…) and runs it in your login shell, with your PATH.
 
-## Sûreté
+## Safety
 
-- **Corbeille par défaut**, suppression définitive en option.
-- **Témoins obligatoires** : un `target/` n'est touché que s'il y a un `Cargo.toml` ou un `pom.xml` à côté, un `.venv/` que s'il contient un `pyvenv.cfg`.
-- **Le moteur ne fait pas confiance à l'interface** : avant d'endormir, il re-scanne le projet et revérifie chaque dossier contre les recettes.
-- **Rien n'est écrit dans tes projets** : la liste des projets endormis vit dans le dossier de données de l'app (`dortoir.toml`).
+- **Trash by default**, permanent deletion as an option.
+- **Markers required**: a `target/` is only touched if a `Cargo.toml` or `pom.xml` sits next to it, a `.venv/` only if it holds a `pyvenv.cfg`.
+- **Every removal is checked again**: before putting a project to sleep, the engine scans it again and checks every folder against the recipes.
+- **Tool installs are never touched**: hidden folders in your home (`~/.nvm`, `~/.cargo`…) and global installs (`lib/node_modules`) are skipped by every scan and refused by every removal.
+- **Several projects at once**: they go to sleep one after the other, in a queue you can cancel.
+- **Nothing is written into your projects**: the list of sleeping projects lives in the app's data folder (`burrow.toml`).
 
-## Plateformes
+## Platforms
 
-| Plateforme | État |
+| Platform | Status |
 |---|---|
-| macOS | ✅ v0.1. Donne l'« Accès complet au disque » si tu veux aussi les caches de `~/Library` |
-| Linux | ✅ v0.1, corbeille freedesktop |
-| Android | 🧪 expérimental : stockage partagé seulement (permission « Accès à tous les fichiers »), pas de corbeille. Voir [ADR 0001](docs/adr/0001-tauri-v2-coeur-rust.md) |
-| Windows | Probable, non testé : les recettes n'ont pas de chemins Windows |
+| macOS | ✅ v0.1. Grant "Full Disk Access" if you also want the caches in `~/Library` |
+| Linux | ✅ v0.1, freedesktop Trash |
+| Android | 🧪 experimental: shared storage only ("All files access" permission), no Trash. See [ADR 0001](docs/adr/0001-tauri-v2-with-a-separate-rust-core.md) |
+| Windows | Likely, untested: recipes have no Windows paths yet |
 
-## Lancer en local
+## Run it locally
 
-Prérequis : [Rust](https://rustup.rs), Node 22+, pnpm, et les [prérequis Tauri](https://tauri.app/start/prerequisites/) de ton OS.
+You need [Rust](https://rustup.rs), Node 22+, pnpm, and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your OS.
 
 ```bash
 pnpm install
-pnpm tauri dev              # l'app
-pnpm dev                    # l'interface seule, dans le navigateur, avec des données de démo
-cargo test -p marmotte-core # les tests du moteur
+pnpm tauri dev              # the app
+pnpm dev                    # the UI alone, in a browser, with demo data
+pnpm test                   # the engine's tests (Node, no Tauri needed)
 ```
 
-## Architecture
+## Layout
 
 ```
-rules/                  Recettes en TOML : ce que chaque outil laisse, et comment le réveiller
-crates/marmotte-core/   Le moteur en Rust, sans Tauri : scan, projets, sommeil, réveil, tests
-src-tauri/              La coquille Tauri v2, qui relaie le moteur
-src/                    L'interface React + TypeScript
-docs/adr/               Les décisions
-CONTEXT.md              Le vocabulaire (Dépouille, Recette, Témoin, Dortoir…)
+rules/                  TOML recipes: what each tool leaves behind, and how to wake it
+src/core/               The engine, in TypeScript: scan, projects, Docker, toolchains, sleep, wake
+src-tauri/              The Tauri v2 shell: a few system calls (list, size, Trash, run), no logic
+src/                    The React UI
+tests/                  The engine's tests, run on Node with vitest
+docs/adr/               Decisions
+CONTEXT.md              The vocabulary (Leftover, Recipe, Marker, Burrow…)
 ```
 
-## Contribuer
+## Contributing
 
-Les PR sont bienvenues, surtout pour de **nouvelles recettes** : voir [CONTRIBUTING.md](CONTRIBUTING.md).
+PRs are welcome, especially **new recipes**: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Licence
+## License
 
 MIT
