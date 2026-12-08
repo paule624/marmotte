@@ -34,7 +34,7 @@ export async function groupProjects(sys: Sys, findings: Finding[], scanRoot: str
     const isGit = dotgit !== null;
     projects.push({
       root,
-      name: path.name(root) || root,
+      name: PROJECT_BUNDLES.reduce((n, ext) => n.replace(ext, ""), path.name(root)) || root,
       isGit,
       worktreeOf: dotgit?.kind === "file" ? await worktreeOf(sys, root) : null,
       lastActivity: await lastActivity(sys, root, isGit),
@@ -63,9 +63,12 @@ export async function attachDocker(sys: Sys, projects: Project[]): Promise<Proje
   return projects.sort(bySize);
 }
 
+/** Folders that are one project for their app, whatever they hold (a Final Cut Pro library). */
+const PROJECT_BUNDLES = [".fcpbundle"];
+
 /**
- * The nearest folder at or above `dir` (and not above `scanRoot`) that is a git repository, or
- * `dir` itself if there is none.
+ * The nearest folder at or above `dir` (and not above `scanRoot`) that is an app bundle such as
+ * a Final Cut Pro library, or else a git repository, or else `dir` itself.
  */
 export async function projectRoot(sys: Sys, dir: string, scanRoot: string): Promise<string> {
   const chain: string[] = [];
@@ -73,6 +76,8 @@ export async function projectRoot(sys: Sys, dir: string, scanRoot: string): Prom
     chain.push(d);
     if (d === scanRoot || d === "/" || d === "") break;
   }
+  const bundle = chain.find((d) => PROJECT_BUNDLES.some((ext) => d.endsWith(ext)));
+  if (bundle) return bundle;
   const stats = await sys.stat(chain.map((d) => path.join(d, ".git")));
   const i = stats.findIndex((s) => s !== null);
   return i >= 0 ? chain[i] : dir;

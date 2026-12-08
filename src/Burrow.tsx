@@ -6,12 +6,13 @@ import { Marmot } from "./Marmot";
 interface Props {
   sleeping: SleepRecord[];
   waking: string | null;
-  disabled: boolean;
+  queued: Set<string>;
   onWake: (r: SleepRecord) => void;
+  onCancel: (root: string) => void;
 }
 
 /** Sleeping projects, each with what went to sleep and how it wakes up. */
-export function Burrow({ sleeping, waking, disabled, onWake }: Props) {
+export function Burrow({ sleeping, waking, queued, onWake, onCancel }: Props) {
   if (!sleeping.length) {
     return (
       <div className="empty-state">
@@ -53,9 +54,13 @@ export function Burrow({ sleeping, waking, disabled, onWake }: Props) {
                   ))}</> : t().rebuilds}
                 </span>
               </div>
-              <button className="secondary" disabled={disabled} onClick={() => onWake(r)}>
-                {waking === r.project ? t().waking : t().wakeUp}
-              </button>
+              {waking === r.project ? (
+                <button className="secondary" disabled>{t().waking}</button>
+              ) : queued.has(r.project) ? (
+                <button className="secondary" title={t().cancel} onClick={() => onCancel(r.project)}>{t().queued}</button>
+              ) : (
+                <button className="secondary" onClick={() => onWake(r)}>{t().wakeUp}</button>
+              )}
             </footer>
           </article>
         );

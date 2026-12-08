@@ -7,6 +7,10 @@ export type EntryKind = "dir" | "file" | "symlink";
 export interface Entry {
   name: string;
   kind: EntryKind;
+  /** With `{ details: true }` only: bytes, mtime in seconds, and a file identity (device:inode). */
+  size?: number;
+  mtime?: number;
+  id?: string;
 }
 
 export interface Stat {
@@ -28,7 +32,7 @@ export interface Sys {
   /** Where Marmotte keeps its own files (burrow.toml). */
   dataDir: string;
   /** The entries of each folder, or null when it cannot be read. One round trip for all. */
-  list(dirs: string[]): Promise<(Entry[] | null)[]>;
+  list(dirs: string[], opts?: { details?: boolean }): Promise<(Entry[] | null)[]>;
   /** lstat of each path (symlinks are not followed), or null when it does not exist. */
   stat(paths: string[]): Promise<(Stat | null)[]>;
   readText(path: string): Promise<string | null>;
@@ -37,7 +41,12 @@ export interface Sys {
   rename(from: string, to: string): Promise<void>;
   /** Bytes each folder really takes on disk, without following symlinks. */
   dirSize(dirs: string[]): Promise<number[]>;
-  /** Move a folder to the Trash, or delete it for good. Throws on failure. */
+  /**
+   * A BLAKE3 hash of each file (of its first `firstBytes` bytes if given), or null when it
+   * cannot be read.
+   */
+  hash(files: string[], firstBytes?: number): Promise<(string | null)[]>;
+  /** Move a folder or a file to the Trash, or delete it for good. Throws on failure. */
   remove(path: string, permanent: boolean): Promise<void>;
   /**
    * Run `cmd` in a login shell (so a GUI app gets the same PATH as a terminal: nvm, Homebrew,

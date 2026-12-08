@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 import { clean } from "../src/core/clean";
 import { builtinRules, parseRules } from "../src/core/rules";
+import { groupProjects } from "../src/core/projects";
 import { scanProjects } from "../src/core/scan";
 import { sandbox, touch } from "./helpers";
 
@@ -64,4 +65,27 @@ test("clean refuses unknown folders and removes known ones", async () => {
 test("duplicate rule ids are rejected", () => {
   const src = `[[project]]\nid = "x"\nname = "x"\necosystem = "x"\ndir = "x"\nsafety = "safe"\n`;
   expect(() => parseRules([src, src])).toThrow(/duplicate/);
+});
+
+test("creative projects: Final Cut Pro library, Lightroom catalog, Premiere previews", async () => {
+  const { root, sys } = sandbox();
+  const lib = join(root, "Movies/Mariage.fcpbundle");
+  touch(join(lib, "2024-06-01/CurrentVersion.fcpevent"), 10);
+  touch(join(lib, "2024-06-01/Render Files/High Quality Media/a.mov"), 30_000);
+  touch(join(lib, "2024-06-01/Transcoded Media/Proxy Media/b.mov"), 20_000);
+  touch(join(lib, "2024-06-01/Original Media/rush.mov"), 90_000);
+  touch(join(root, "Photos/Catalog.lrcat"), 10);
+  touch(join(root, "Photos/Catalog Previews.lrdata/p"), 10_000);
+  touch(join(root, "Photos/Catalog Smart Previews.lrdata/p"), 10_000);
+  touch(join(root, "Edit/clip.prproj"), 10);
+  touch(join(root, "Edit/Adobe Premiere Pro Video Previews/v"), 10_000);
+  // A "Render Files" folder outside a Final Cut Pro event is left alone.
+  touch(join(root, "Other/Render Files/x"), 10_000);
+
+  const report = await scanProjects(sys, root);
+  expect(report.findings.map((f) => f.ruleId).sort()).toEqual([
+    "fcp-render-files", "fcp-transcoded-media", "lightroom-previews", "lightroom-smart-previews", "premiere-video-previews",
+  ]);
+  const projects = await groupProjects(sys, report.findings, root);
+  expect(projects.map((p) => p.name).sort()).toEqual(["Edit", "Mariage", "Photos"]);
 });

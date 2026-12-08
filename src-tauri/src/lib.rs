@@ -32,6 +32,12 @@ enum Kind {
 struct Entry {
     name: String,
     kind: Kind,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    size: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mtime: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    id: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -69,8 +75,11 @@ fn sys_info(app: AppHandle) -> Result<Info, String> {
     })
 }
 
+/// The entries of each folder. With `details`, also their size, mtime and identity (one more
+/// stat per entry, so only the duplicate finder asks for it).
 #[tauri::command]
-async fn sys_list(dirs: Vec<PathBuf>) -> Vec<Option<Vec<Entry>>> {
+async fn sys_list(dirs: Vec<PathBuf>, details: Option<bool>) -> Vec<Option<Vec<Entry>>> {
+    let details = details.unwrap_or(false);
     blocking(move || {
         dirs.par_iter()
             .map(|d| {
@@ -78,13 +87,69 @@ async fn sys_list(dirs: Vec<PathBuf>) -> Vec<Option<Vec<Entry>>> {
                 Some(
                     rd.flatten()
                         .filter_map(|e| {
-                            Some(Entry {
+                            let mut entry = Entry {
                                 kind: kind(e.file_type().ok()?),
                                 name: e.file_name().to_string_lossy().into_owned(),
-                            })
+                                size: None,
+                                mtime: None,
+                                id: None,
+                            };
+                            if details && let Ok(m) = e.metadata() {
+                                entry.size = Some(m.len());
+                                entry.mtime = Some(secs(&m));
+                                entry.id = identity(&m);
+                            }
+                            Some(entry)
                         })
                         .collect(),
                 )
+            })
+            .collect()
+    })
+    .await
+}
+
+fn secs(m: &std::fs::Metadata) -> u64 {
+    m.modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// Two paths with the same identity are the same file (hard links): no space to gain.
+#[cfg(unix)]
+fn identity(m: &std::fs::Metadata) -> Option<String> {
+    use std::os::unix::fs::MetadataExt;
+    Some(format!("{}:{}", m.dev(), m.ino()))
+}
+
+#[cfg(not(unix))]
+fn identity(_: &std::fs::Metadata) -> Option<String> {
+    None
+}
+
+/// BLAKE3 of each file, or of its first `first_bytes` bytes.
+#[tauri::command]
+async fn sys_hash(files: Vec<PathBuf>, first_bytes: Option<u64>) -> Vec<Option<String>> {
+    blocking(move || {
+        files
+            .par_iter()
+            .map(|f| {
+                let file = std::fs::File::open(f).ok()?;
+                let mut hasher = blake3::Hasher::new();
+                match first_bytes {
+                    Some(n) => {
+                        let mut buf = Vec::new();
+                        std::io::Read::read_to_end(&mut std::io::Read::take(file, n), &mut buf)
+                            .ok()?;
+                        hasher.update(&buf);
+                    }
+                    None => {
+                        std::io::copy(&mut std::io::BufReader::new(file), &mut hasher).ok()?;
+                    }
+                }
+                Some(hasher.finalize().to_hex().to_string())
             })
             .collect()
     })
@@ -98,15 +163,9 @@ async fn sys_stat(paths: Vec<PathBuf>) -> Vec<Option<Stat>> {
             .par_iter()
             .map(|p| {
                 let m = std::fs::symlink_metadata(p).ok()?;
-                let mtime = m
-                    .modified()
-                    .ok()
-                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                    .map(|d| d.as_secs())
-                    .unwrap_or(0);
                 Some(Stat {
                     kind: kind(m.file_type()),
-                    mtime,
+                    mtime: secs(&m),
                 })
             })
             .collect()
@@ -167,7 +226,15 @@ async fn sys_dir_size(dirs: Vec<PathBuf>) -> Vec<u64> {
 async fn sys_remove(path: PathBuf, permanent: bool) -> Result<(), String> {
     blocking(move || {
         if permanent || cfg!(target_os = "android") {
-            return std::fs::remove_dir_all(&path).map_err(|e| e.to_string());
+            let is_dir = std::fs::symlink_metadata(&path)
+                .map_err(|e| e.to_string())?
+                .is_dir();
+            return if is_dir {
+                std::fs::remove_dir_all(&path)
+            } else {
+                std::fs::remove_file(&path)
+            }
+            .map_err(|e| e.to_string());
         }
         #[cfg(not(target_os = "android"))]
         return trash::delete(&path).map_err(|e| e.to_string());
@@ -236,6 +303,7 @@ pub fn run() {
             sys_write_text,
             sys_rename,
             sys_dir_size,
+            sys_hash,
             sys_remove,
             sys_run
         ])

@@ -1,5 +1,5 @@
 import {
-  builtinRules, cachesForOs, matchProjectDir, needsInnerLook, ruleDirNames,
+  builtinRules, cachesForOs, dirMatcher, matchProjectDir, needsInnerLook,
   type ProjectRule, type Rules, type Safety,
 } from "./rules";
 import { path, type Sys } from "./sys";
@@ -55,7 +55,7 @@ export async function scanProjects(
   onProgress: (dirs: number) => void = () => {},
   rules: Rules = builtinRules(),
 ): Promise<ScanReport> {
-  const names = ruleDirNames(rules);
+  const isCandidate = dirMatcher(rules);
   const skip = new Set(opts.skipDirs);
   const matched: { path: string; rule: ProjectRule }[] = [];
   let level = [root];
@@ -77,7 +77,7 @@ export async function scanProjects(
         if (e.kind === "file" && NODE_VERSION_FILES.includes(e.name)) nodeVersionFiles.push(path.join(dir, e.name));
         if (e.kind !== "dir" || skip.has(e.name)) continue;
         const child = path.join(dir, e.name);
-        if (names.has(e.name)) candidates.push({ dir: child, parentEntries: entryNames });
+        if (isCandidate(e.name)) candidates.push({ dir: child, parentEntries: entryNames });
         else next.push(child);
       }
     });

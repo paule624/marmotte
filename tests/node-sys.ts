@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Entry, EntryKind, Sys } from "../src/core/sys";
@@ -21,14 +22,35 @@ export function nodeSys(home: string, dataDir: string, os = "linux"): Sys {
     os,
     home,
     dataDir,
-    list: (dirs) =>
+    list: (dirs, opts) =>
       Promise.all(
         dirs.map((d) =>
           fs
             .readdir(d, { withFileTypes: true })
-            .then((es) => es.map((e): Entry => ({ name: e.name, kind: kindOf(e) })))
+            .then((es) =>
+              Promise.all(
+                es.map(async (e): Promise<Entry> => {
+                  const entry: Entry = { name: e.name, kind: kindOf(e) };
+                  if (!opts?.details) return entry;
+                  const s = await fs.lstat(join(d, e.name));
+                  return { ...entry, size: s.size, mtime: Math.floor(s.mtimeMs / 1000), id: `${s.dev}:${s.ino}` };
+                }),
+              ),
+            )
             .catch(() => null),
         ),
+      ),
+    // sha256 stands in for BLAKE3: the engine only compares hashes.
+    hash: (files, firstBytes) =>
+      Promise.all(
+        files.map(async (f) => {
+          try {
+            const buf = await fs.readFile(f);
+            return createHash("sha256").update(firstBytes ? buf.subarray(0, firstBytes) : buf).digest("hex");
+          } catch {
+            return null;
+          }
+        }),
       ),
     stat: (paths) =>
       Promise.all(

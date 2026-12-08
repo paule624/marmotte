@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   cleanCaches, defaultRoot, emptyDocker, removeToolchain, inTauri, pickFolder, reveal, scan, sleepProject, wakeProject,
   type Overview, type Project, type SleepRecord,
@@ -23,7 +23,12 @@ export default function App() {
   const [threshold, setThreshold] = useState(90);
   const [sortBy, setSortBy] = useState<"size" | "age">("size");
   const [permanent, setPermanent] = useState(false);
+  /** The project being put to sleep or woken up right now. */
   const [busy, setBusy] = useState<string | null>(null);
+  /** Projects waiting their turn: one sleeps or wakes at a time, the others wait in line. */
+  const [queued, setQueued] = useState<Set<string>>(new Set());
+  const queuedRef = useRef(new Set<string>());
+  const line = useRef<Promise<void>>(Promise.resolve());
   const [log, setLog] = useState<Log | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -60,39 +65,60 @@ export default function App() {
     }
   }
 
-  async function doSleep(p: Project) {
-    setBusy(p.root);
-    setError(null);
-    try {
-      const rec = await sleepProject(p, permanent);
-      setData((d) => d && {
-        ...d,
-        awake: d.awake.filter((x) => x.root !== p.root),
-        sleeping: [rec, ...d.sleeping.filter((r) => r.project !== rec.project)],
-      });
-    } catch (e) {
-      setError(`${p.name}: ${msg(e)}`);
-    } finally {
-      setBusy(null);
-    }
+  function setQueue(f: (s: Set<string>) => void) {
+    f(queuedRef.current);
+    setQueued(new Set(queuedRef.current));
   }
 
-  async function sleepAll() {
-    for (const p of ready) await doSleep(p);
+  /** Put a job in line. It runs once the jobs before it are done, unless cancelled meanwhile. */
+  function enqueue(root: string, job: () => Promise<void>) {
+    if (queuedRef.current.has(root) || busy === root) return;
+    setQueue((s) => s.add(root));
+    line.current = line.current.then(async () => {
+      if (!queuedRef.current.has(root)) return; // cancelled
+      setQueue((s) => s.delete(root));
+      setBusy(root);
+      try {
+        await job();
+      } finally {
+        setBusy(null);
+      }
+    });
   }
 
-  async function doWake(r: SleepRecord) {
-    setBusy(r.project);
-    setLog({ root: r.project, name: r.name, lines: [] });
-    try {
-      await wakeProject(r.project, (line) => setLog((l) => l && { ...l, lines: [...l.lines, line] }));
-      setLog((l) => l && { ...l, done: true });
-      setData((d) => d && { ...d, sleeping: d.sleeping.filter((x) => x.project !== r.project) });
-    } catch (e) {
-      setLog((l) => l && { ...l, error: msg(e) });
-    } finally {
-      setBusy(null);
-    }
+  const cancel = (root: string) => setQueue((s) => s.delete(root));
+
+  function doSleep(p: Project) {
+    const perm = permanent;
+    enqueue(p.root, async () => {
+      try {
+        const rec = await sleepProject(p, perm);
+        setData((d) => d && {
+          ...d,
+          awake: d.awake.filter((x) => x.root !== p.root),
+          sleeping: [rec, ...d.sleeping.filter((r) => r.project !== rec.project)],
+        });
+      } catch (e) {
+        setError(`${p.name}: ${msg(e)}`);
+      }
+    });
+  }
+
+  function sleepAll() {
+    for (const p of ready) doSleep(p);
+  }
+
+  function doWake(r: SleepRecord) {
+    enqueue(r.project, async () => {
+      setLog({ root: r.project, name: r.name, lines: [] });
+      try {
+        await wakeProject(r.project, (line) => setLog((l) => l && { ...l, lines: [...l.lines, line] }));
+        setLog((l) => l && { ...l, done: true });
+        setData((d) => d && { ...d, sleeping: d.sleeping.filter((x) => x.project !== r.project) });
+      } catch (e) {
+        setLog((l) => l && { ...l, error: msg(e) });
+      }
+    });
   }
 
   async function clearCache(path: string) {
@@ -184,7 +210,7 @@ export default function App() {
                   </span>
                 </div>
               </div>
-              <button className="primary big" disabled={!ready.length || busy != null} onClick={sleepAll}>
+              <button className="primary big" disabled={!ready.some((p) => !queued.has(p.root) && busy !== p.root)} onClick={sleepAll}>
                 {t().sleepAll(ready.length)}
               </button>
             </section>
@@ -198,12 +224,12 @@ export default function App() {
             <section className="grid">
               {projects.length ? projects.map((p) => (
                 <ProjectCard key={p.root} p={p} root={data.root} ready={isReady(p)} busy={busy === p.root}
-                  disabled={busy != null} onSleep={doSleep} onReveal={reveal} />
+                  queued={queued.has(p.root)} onSleep={doSleep} onCancel={cancel} onReveal={reveal} />
               )) : <p className="muted">{t().allAsleep}</p>}
             </section>
           </>
         ) : tab === "asleep" ? (
-          <Burrow sleeping={[...sleeping].sort((a, b) => b.freedBytes - a.freedBytes)} waking={busy} disabled={busy != null} onWake={doWake} />
+          <Burrow sleeping={[...sleeping].sort((a, b) => b.freedBytes - a.freedBytes)} waking={busy} queued={queued} onWake={doWake} onCancel={cancel} />
         ) : (
           <Pantry caches={data.caches} docker={data.dockerPantry} toolchains={data.toolchains} onEmpty={clearCache} onEmptyDocker={clearDocker} onRemoveToolchain={clearToolchain} />
         )}

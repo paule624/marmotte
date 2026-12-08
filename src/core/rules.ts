@@ -116,7 +116,7 @@ export function matchProjectDir(
 ): ProjectRule | undefined {
   const name = path.name(dir);
   return rules.projects
-    .filter((r) => r.dir === name)
+    .filter((r) => dirMatches(r.dir, name))
     .find((r) => {
       const outer = r.markers.length === 0 || r.markers.some((m) => hasMarker(parentEntries, m));
       if (!outer) return false;
@@ -126,14 +126,21 @@ export function matchProjectDir(
     });
 }
 
-/** Folder names that some project rule can match. */
-export function ruleDirNames(rules: Rules): Set<string> {
-  return new Set(rules.projects.map((r) => r.dir));
+/** `dir` is an exact folder name, or `*suffix` ("*Previews.lrdata"). */
+export function dirMatches(ruleDir: string, name: string): boolean {
+  return ruleDir.startsWith("*") ? name.endsWith(ruleDir.slice(1)) : ruleDir === name;
+}
+
+/** Can some project rule match a folder with this name? */
+export function dirMatcher(rules: Rules): (name: string) => boolean {
+  const exact = new Set(rules.projects.filter((r) => !r.dir.startsWith("*")).map((r) => r.dir));
+  const suffixes = rules.projects.filter((r) => r.dir.startsWith("*")).map((r) => r.dir.slice(1));
+  return (name) => exact.has(name) || suffixes.some((s) => name.endsWith(s));
 }
 
 /** Does a rule for `dir` need to look inside it? */
 export function needsInnerLook(rules: Rules, name: string): boolean {
-  return rules.projects.some((r) => r.dir === name && r.innerMarkers.length > 0);
+  return rules.projects.some((r) => dirMatches(r.dir, name) && r.innerMarkers.length > 0);
 }
 
 /** Cache rules that apply to this OS, with `~` expanded. */

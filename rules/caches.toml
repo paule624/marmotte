@@ -152,3 +152,16 @@ paths = ["~/.pub-cache"]
 os = ["macos", "linux"]
 safety = "safe"
 regenerate = "dart pub get"
+
+# --- Video ---
+[[cache]]
+id = "adobe-media-cache"
+name = "Adobe media cache"
+ecosystem = "Premiere Pro"
+paths = [
+  "~/Library/Application Support/Adobe/Common/Media Cache Files",
+  "~/Library/Application Support/Adobe/Common/Media Cache",
+]
+os = ["macos"]
+safety = "safe"
+regenerate = "Rebuilt by Premiere Pro and After Effects when you open a project"

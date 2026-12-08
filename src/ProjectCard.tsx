@@ -8,12 +8,14 @@ interface Props {
   root: string;
   ready: boolean;
   busy: boolean;
-  disabled: boolean;
+  /** Waiting in line to be put to sleep. */
+  queued: boolean;
   onSleep: (p: Project) => void;
+  onCancel: (root: string) => void;
   onReveal: (path: string) => void;
 }
 
-export function ProjectCard({ p, root, ready, busy, disabled, onSleep, onReveal }: Props) {
+export function ProjectCard({ p, root, ready, busy, queued, onSleep, onCancel, onReveal }: Props) {
   const days = daysAgo(p.lastActivity) ?? 0;
   const rel = p.root.startsWith(root) ? p.root.slice(root.length).replace(/^\//, "") : p.root;
   const parts = groupBy([
@@ -22,7 +24,7 @@ export function ProjectCard({ p, root, ready, busy, disabled, onSleep, onReveal 
   ]);
   const wake = groupBy(p.wake.map((c) => ({ key: c.run, bytes: 0 })));
   return (
-    <article className={`card ${ready ? "ready" : ""} ${busy ? "leaving" : ""}`}>
+    <article className={`card ${ready ? "ready" : ""} ${busy ? "leaving" : ""} ${queued ? "queued" : ""}`}>
       <header>
         <Marmot mood={ready ? "drowsy" : "awake"} size={48} />
         <div className="card-title">
@@ -58,9 +60,13 @@ export function ProjectCard({ p, root, ready, busy, disabled, onSleep, onReveal 
             ))}</> : t().nothingToRun}
           </span>
         </div>
-        <button className="primary" disabled={disabled} onClick={() => onSleep(p)}>
-          {busy ? t().tuckingIn : t().putToSleep}
-        </button>
+        {busy ? (
+          <button className="primary" disabled>{t().tuckingIn}</button>
+        ) : queued ? (
+          <button className="secondary" title={t().cancel} onClick={() => onCancel(p.root)}>{t().queued}</button>
+        ) : (
+          <button className="primary" onClick={() => onSleep(p)}>{t().putToSleep}</button>
+        )}
       </footer>
     </article>
   );

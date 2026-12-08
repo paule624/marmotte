@@ -13,7 +13,7 @@ A folder found **inside a project**, recognised by its name and by a marker file
 id = "node_modules"            # unique
 name = "node_modules"          # shown in the app
 ecosystem = "JavaScript"
-dir = "node_modules"           # exact folder name
+dir = "node_modules"           # exact folder name, or "*suffix" ("*Previews.lrdata")
 markers = ["package.json"]     # at least one of these files in the parent folder ("*.csproj" works)
 inner_markers = []             # or: at least one of these files INSIDE the folder (e.g. pyvenv.cfg)
 safety = "safe"                # safe = regenerable; caution = may hold something worth keeping

@@ -53,6 +53,7 @@ main { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: 24px 28
 .card { min-width: 0; overflow: hidden; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; transition: transform 0.3s, opacity 0.3s; }
 .card.ready { border-color: #c9cce0; box-shadow: inset 3px 0 0 var(--accent); }
 .card.leaving { transform: scale(0.95); opacity: 0.3; }
+.card.queued { opacity: 0.75; }
 .card.asleep { background: #fbfbfa; }
 .card.waking { opacity: 0.7; }
 .card header { display: flex; align-items: center; gap: 10px; }

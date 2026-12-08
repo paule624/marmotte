@@ -6,7 +6,10 @@ export async function tauriSys(): Promise<Sys> {
   const info = await invoke<{ os: string; home: string; dataDir: string }>("sys_info");
   return {
     ...info,
-    list: (dirs) => (dirs.length ? invoke<(Entry[] | null)[]>("sys_list", { dirs }) : Promise.resolve([])),
+    list: (dirs, opts) =>
+      dirs.length ? invoke<(Entry[] | null)[]>("sys_list", { dirs, details: !!opts?.details }) : Promise.resolve([]),
+    hash: (files, firstBytes) =>
+      files.length ? invoke<(string | null)[]>("sys_hash", { files, firstBytes: firstBytes ?? null }) : Promise.resolve([]),
     stat: (paths) => (paths.length ? invoke<(Stat | null)[]>("sys_stat", { paths }) : Promise.resolve([])),
     readText: (path) => invoke<string | null>("sys_read_text", { path }),
     writeText: (path, text) => invoke("sys_write_text", { path, text }),
