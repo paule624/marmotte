@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  cleanCaches, defaultRoot, emptyDocker, findDuplicates, removeDuplicate, removeToolchain, inTauri, pickFolder, reveal, scan, sleepProject, wakeProject,
+  cleanCaches, defaultRoot, emptyDocker, findDuplicates, removeDuplicate, removeToolchain, inTauri, pickFolder, scan, sleepProject, wakeProject,
   type DuplicateGroup, type DuplicateReport, type Overview, type Project, type SleepRecord,
 } from "./api";
 import { Burrow } from "./Burrow";
@@ -261,7 +261,7 @@ export default function App() {
             <section className="grid">
               {projects.length ? projects.map((p) => (
                 <ProjectCard key={p.root} p={p} root={data.root} ready={isReady(p)} busy={busy === p.root}
-                  queued={queued.has(p.root)} onSleep={doSleep} onCancel={cancel} onReveal={reveal} />
+                  queued={queued.has(p.root)} onSleep={doSleep} onCancel={cancel} />
               )) : <p className="muted">{t().allAsleep}</p>}
             </section>
           </>
@@ -269,7 +269,7 @@ export default function App() {
           <Burrow sleeping={[...sleeping].sort((a, b) => b.freedBytes - a.freedBytes)} waking={busy} queued={queued} onWake={doWake} onCancel={cancel} />
         ) : tab === "dups" ? (
           <Duplicates root={root} report={dups} searching={dupSearch} removing={removing}
-            onSearch={searchDups} onRemove={trashCopies} onReveal={reveal} />
+            onSearch={searchDups} onRemove={trashCopies} />
         ) : (
           <Pantry caches={data.caches} docker={data.dockerPantry} toolchains={data.toolchains} onEmpty={clearCache} onEmptyDocker={clearDocker} onRemoveToolchain={clearToolchain} />
         )}

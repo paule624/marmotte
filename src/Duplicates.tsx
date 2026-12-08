@@ -1,6 +1,7 @@
-import type { DuplicateGroup, DuplicateReport } from "./api";
+import { openFile, type DuplicateGroup, type DuplicateReport } from "./api";
 import { bytes, date, num } from "./format";
 import { t } from "./i18n";
+import { Reveal } from "./Reveal";
 
 interface Props {
   root: string;
@@ -11,7 +12,6 @@ interface Props {
   removing: Set<string>;
   onSearch: () => void;
   onRemove: (g: DuplicateGroup, copies: string[]) => void;
-  onReveal: (path: string) => void;
 }
 
 const fileName = (p: string) => p.split("/").pop() ?? p;
@@ -21,7 +21,7 @@ const folder = (p: string, root: string) => {
 };
 
 /** Files stored more than once. The oldest copy is kept, the others can go to the Trash. */
-export function Duplicates({ root, report, searching, removing, onSearch, onRemove, onReveal }: Props) {
+export function Duplicates({ root, report, searching, removing, onSearch, onRemove }: Props) {
   return (
     <div className="dups">
       <section className="summary">
@@ -47,7 +47,9 @@ export function Duplicates({ root, report, searching, removing, onSearch, onRemo
         return (
           <article key={g.keep.path} className="dup-group">
             <header>
-              <strong className="ellipsis" title={g.keep.path}>{fileName(g.keep.path)}</strong>
+              <strong className="ellipsis" title={g.keep.path}>
+                <button type="button" className="reveal" title={t().openFile} onClick={() => openFile(g.keep.path)}>{fileName(g.keep.path)}</button>
+              </strong>
               <span className="muted small">{t().dupEach(bytes(g.sizeBytes), g.copies.length + 1)}</span>
               <span className="size">{bytes(g.wastedBytes)}</span>
               {g.copies.length > 1 && (
@@ -59,14 +61,14 @@ export function Duplicates({ root, report, searching, removing, onSearch, onRemo
             <ul>
               <li className="keep">
                 <span className="tag">{t().dupKeep}</span>
-                <code className="ellipsis" title={g.keep.path} onDoubleClick={() => onReveal(g.keep.path)}>{folder(g.keep.path, root)}</code>
+                <Reveal path={g.keep.path} className="ellipsis mono">{folder(g.keep.path, root)}</Reveal>
                 <span className="muted small">{date(g.keep.mtime)}</span>
                 <span />
               </li>
               {g.copies.map((c) => (
                 <li key={c.path}>
                   <span className="tag copy">{t().dupCopy}</span>
-                  <code className="ellipsis" title={c.path} onDoubleClick={() => onReveal(c.path)}>{folder(c.path, root)}</code>
+                  <Reveal path={c.path} className="ellipsis mono">{folder(c.path, root)}</Reveal>
                   <span className="muted small">{date(c.mtime)}</span>
                   <button className="link" disabled={removing.has(c.path)} onClick={() => onRemove(g, [c.path])}>
                     {removing.has(c.path) ? "…" : t().dupTrash}

@@ -1,6 +1,7 @@
 import type { DockerPantryItem, Finding, ToolchainItem } from "./api";
 import { bytes } from "./format";
 import { t } from "./i18n";
+import { Reveal } from "./Reveal";
 
 interface Props {
   caches: Finding[];
@@ -13,6 +14,8 @@ interface Props {
 
 interface Row {
   key: string;
+  /** Where it is on disk, if it is a folder. */
+  path?: string;
   title: string;
   detail: string;
   size: number;
@@ -46,6 +49,7 @@ export function Pantry({ caches, docker, toolchains, onEmpty, onEmptyDocker, onR
     })),
     ...toolchains.map((x) => ({
       key: x.id,
+      path: x.id.startsWith("node:") || x.id.startsWith("android:") ? x.id.slice(x.id.indexOf(":") + 1) : undefined,
       ...toolchainText(x),
       size: x.sizeBytes,
       action: t().remove,
@@ -53,6 +57,7 @@ export function Pantry({ caches, docker, toolchains, onEmpty, onEmptyDocker, onR
     })),
     ...caches.map((c) => ({
       key: c.path,
+      path: c.path,
       title: c.ruleName,
       detail: c.path,
       size: c.sizeBytes,
@@ -68,7 +73,7 @@ export function Pantry({ caches, docker, toolchains, onEmpty, onEmptyDocker, onR
       {rows.map((r) => (
         <div key={r.key} className="pantry-row">
           <div className="ellipsis">
-            <strong>{r.title}</strong>
+            <strong>{r.path ? <Reveal path={r.path}>{r.title}</Reveal> : r.title}</strong>
             {r.detail && <div className="muted small ellipsis">{r.detail}</div>}
           </div>
           <span className="size">{bytes(r.size)}</span>

@@ -106,8 +106,24 @@ export async function removeDuplicate(keep: string, copy: string, permanent: boo
   return (await getEngine()).removeDuplicate(keep, copy, permanent);
 }
 
+/** Open a file with its default app (a video in QuickTime, a photo in Preview…). */
+export async function openFile(path: string) {
+  if (!inTauri) return;
+  try {
+    const { openPath } = await import("@tauri-apps/plugin-opener");
+    await openPath(path);
+  } catch (e) {
+    console.error("open", path, e);
+  }
+}
+
+/** Show a file or folder in the Finder. Errors go to the console: nothing to undo. */
 export async function reveal(path: string) {
   if (!inTauri) return;
-  const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
-  await revealItemInDir(path);
+  try {
+    const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
+    await revealItemInDir(path);
+  } catch (e) {
+    console.error("reveal", path, e);
+  }
 }

@@ -2,6 +2,7 @@ import type { SleepRecord } from "./api";
 import { bytes, date, groupBy } from "./format";
 import { t } from "./i18n";
 import { Marmot } from "./Marmot";
+import { Reveal, RevealIcon } from "./Reveal";
 
 interface Props {
   sleeping: SleepRecord[];
@@ -31,9 +32,10 @@ export function Burrow({ sleeping, waking, queued, onWake, onCancel }: Props) {
             <header>
               <Marmot mood="asleep" size={56} />
               <div className="card-title">
-                <h3 title={r.project}>{r.name}</h3>
+                <h3 title={r.project}><Reveal path={r.project}>{r.name}</Reveal></h3>
                 <div className="muted small">{t().asleepSince(date(r.sleptAt))}</div>
               </div>
+              <RevealIcon path={r.project} />
             </header>
             <div className="weight">{bytes(r.freedBytes)} <span className="muted freed">{t().freed}</span></div>
             {items.length ? (
