@@ -1,7 +1,8 @@
 name: Release
 
-# Push a tag like v0.1.0: builds the app for macOS (Apple Silicon and Intel) and Linux, and
-# attaches the installers to a draft GitHub Release that you publish by hand.
+# Run it from the Actions tab (or push a tag like v0.1.0): builds the app for macOS (Apple
+# Silicon and Intel) and Linux, and attaches the installers to a draft GitHub Release named after
+# the version in src-tauri/tauri.conf.json. The tag is created when you publish the release.
 on:
   push:
     tags: ["v*"]
@@ -42,8 +43,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: Marmotte ${{ github.ref_name }}
+          tagName: v__VERSION__
+          releaseName: Marmotte v__VERSION__
           releaseBody: |
             See the README for what's new. macOS builds are not notarized yet: the first time,
             right-click the app → Open (or run `xattr -cr /Applications/Marmotte.app`).
