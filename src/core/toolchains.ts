@@ -130,7 +130,12 @@ export interface SimRuntime {
   sizeBytes?: number;
   deletable?: boolean;
   kind?: string;
+  /** ISO date. Absent when never used. */
+  lastUsedAt?: string;
 }
+
+/** A runtime used more recently than this is kept, even if it is old: it is still tested on. */
+export const RUNTIME_IDLE_DAYS = 90;
 
 const PLATFORMS: Record<string, string> = {
   "com.apple.platform.iphonesimulator": "iOS",
@@ -140,10 +145,10 @@ const PLATFORMS: Record<string, string> = {
 };
 
 /**
- * `xcrun simctl runtime list -j` → the runtimes that are not the newest of their platform and
- * that simctl says it can delete. Runtimes bundled with Xcode itself are not deletable.
+ * `xcrun simctl runtime list -j` → the runtimes that are older than the newest version of their
+ * platform, unused for RUNTIME_IDLE_DAYS, and that simctl says it can delete.
  */
-export function oldSimulatorRuntimes(json: string): SimRuntime[] {
+export function oldSimulatorRuntimes(json: string, nowSecs = Date.now() / 1000): SimRuntime[] {
   let all: SimRuntime[];
   try {
     all = Object.values(JSON.parse(json) as Record<string, SimRuntime>);
@@ -151,12 +156,16 @@ export function oldSimulatorRuntimes(json: string): SimRuntime[] {
     return [];
   }
   const v = (r: SimRuntime) => parseVersion(r.version) ?? ([0, 0, 0] as Version);
-  const newest = new Map<string, SimRuntime>();
+  const newest = new Map<string, Version>();
   for (const r of all) {
     const cur = newest.get(r.platformIdentifier);
-    if (!cur || cmp(v(r), v(cur)) > 0) newest.set(r.platformIdentifier, r);
+    if (!cur || cmp(v(r), cur) > 0) newest.set(r.platformIdentifier, v(r));
   }
-  return all.filter((r) => r.deletable !== false && newest.get(r.platformIdentifier) !== r);
+  const idle = (r: SimRuntime) => {
+    const used = r.lastUsedAt ? Date.parse(r.lastUsedAt) / 1000 : NaN;
+    return Number.isNaN(used) || nowSecs - used > RUNTIME_IDLE_DAYS * 86_400;
+  };
+  return all.filter((r) => r.deletable !== false && cmp(v(r), newest.get(r.platformIdentifier)!) < 0 && idle(r));
 }
 
 export async function simulatorRuntimes(sys: Sys): Promise<ToolchainItem[]> {

@@ -41,14 +41,20 @@ test("unavailable simulators are read from simctl", () => {
   expect(parseUnavailableSimulators("not json")).toEqual([]);
 });
 
-test("old simulator runtimes: everything but the newest of each platform, if deletable", () => {
+test("old simulator runtimes: older than the newest, idle for 3 months, deletable", () => {
+  const now = Date.parse("2026-12-08T12:00:00Z") / 1000;
+  const ios = "com.apple.platform.iphonesimulator";
   const json = JSON.stringify({
-    a: { identifier: "A", version: "17.5", platformIdentifier: "com.apple.platform.iphonesimulator", sizeBytes: 7e9, deletable: true },
-    b: { identifier: "B", version: "18.2", platformIdentifier: "com.apple.platform.iphonesimulator", sizeBytes: 8e9, deletable: true },
-    c: { identifier: "C", version: "16.4", platformIdentifier: "com.apple.platform.iphonesimulator", deletable: false },
-    d: { identifier: "D", version: "10.5", platformIdentifier: "com.apple.platform.watchsimulator", deletable: true },
+    a: { identifier: "A", version: "17.5", platformIdentifier: ios, sizeBytes: 7e9, lastUsedAt: "2026-03-01T10:00:00Z" },
+    // Old but used last month: still tested on.
+    b: { identifier: "B", version: "18.4", platformIdentifier: ios, lastUsedAt: "2026-11-19T09:34:10Z" },
+    c: { identifier: "C", version: "27.2", platformIdentifier: ios, lastUsedAt: "2026-11-19T10:01:24Z" },
+    // Same version as the newest (a device-specific build), never used: kept.
+    d: { identifier: "D", version: "27.2", platformIdentifier: ios },
+    e: { identifier: "E", version: "16.4", platformIdentifier: ios, deletable: false },
+    f: { identifier: "F", version: "15.0", platformIdentifier: ios },
   });
-  expect(oldSimulatorRuntimes(json).map((r) => r.identifier)).toEqual(["A"]);
+  expect(oldSimulatorRuntimes(json, now).map((r) => r.identifier)).toEqual(["A", "F"]);
 });
 
 test("Android images that no emulator uses", async () => {
