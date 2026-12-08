@@ -1,9 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { mockReport } from "./mock";
+import { mockOverview } from "./mock";
 
 export type Safety = "safe" | "caution";
 
+/** A folder a dev tool left behind (node_modules, target, a cache…). */
 export interface Finding {
   path: string;
   kind: "project" | "cache";
@@ -11,16 +12,43 @@ export interface Finding {
   ruleName: string;
   ecosystem: string;
   safety: Safety;
-  regenerate: string;
+  hint: string;
   project: string;
   sizeBytes: number;
   lastModified: number | null;
 }
 
-export interface ScanReport {
+export interface WakeCommand {
+  cwd: string;
+  run: string;
+}
+
+export interface Project {
   root: string;
+  name: string;
+  isGit: boolean;
+  lastActivity: number | null;
+  ecosystems: string[];
   findings: Finding[];
   totalBytes: number;
+  wake: WakeCommand[];
+}
+
+export interface SleepRecord {
+  project: string;
+  name: string;
+  ecosystems: string[];
+  sleptAt: number;
+  freedBytes: number;
+  removed: string[];
+  wake: WakeCommand[];
+}
+
+export interface Overview {
+  root: string;
+  awake: Project[];
+  sleeping: SleepRecord[];
+  caches: Finding[];
   dirsVisited: number;
 }
 
@@ -32,9 +60,10 @@ export interface CleanOutcome {
 
 /** False when the UI runs in a plain browser (`pnpm dev`): we then use fake data. */
 export const inTauri = "__TAURI_INTERNALS__" in window;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function defaultRoot(): Promise<string> {
-  if (!inTauri) return "/Users/demo";
+  if (!inTauri) return "/Users/demo/dev";
   return (await invoke<string | null>("default_root")) ?? "/";
 }
 
@@ -45,26 +74,54 @@ export async function pickFolder(): Promise<string | null> {
   return typeof picked === "string" ? picked : null;
 }
 
-export async function scan(
-  root: string,
-  includeCaches: boolean,
-  onProgress: (dirs: number) => void,
-): Promise<ScanReport> {
+export async function scan(root: string, onProgress: (dirs: number) => void): Promise<Overview> {
   if (!inTauri) {
-    await new Promise((r) => setTimeout(r, 600));
-    return mockReport(root, includeCaches);
+    await wait(500);
+    return mockOverview(root);
   }
   const unlisten = await listen<number>("scan-progress", (e) => onProgress(e.payload));
   try {
-    return await invoke<ScanReport>("scan", { root, includeCaches });
+    return await invoke<Overview>("scan", { root });
   } finally {
     unlisten();
   }
 }
 
-export async function cleanPaths(paths: string[], permanent: boolean): Promise<CleanOutcome[]> {
+export async function sleepProject(p: Project, permanent: boolean): Promise<SleepRecord> {
+  if (!inTauri) {
+    await wait(400);
+    return {
+      project: p.root,
+      name: p.name,
+      ecosystems: p.ecosystems,
+      sleptAt: Math.floor(Date.now() / 1000),
+      freedBytes: p.totalBytes,
+      removed: p.findings.map((f) => f.path),
+      wake: p.wake,
+    };
+  }
+  return invoke<SleepRecord>("sleep_project", { root: p.root, permanent });
+}
+
+export async function wakeProject(root: string, onLine: (line: string) => void): Promise<void> {
+  if (!inTauri) {
+    for (const l of ["$ pnpm install  (" + root + ")", "Lockfile is up to date", "Packages: +1243", "Done in 14.2s"]) {
+      await wait(350);
+      onLine(l);
+    }
+    return;
+  }
+  const unlisten = await listen<string>("wake-log", (e) => onLine(e.payload));
+  try {
+    await invoke("wake_project", { root });
+  } finally {
+    unlisten();
+  }
+}
+
+export async function cleanCaches(paths: string[], permanent: boolean): Promise<CleanOutcome[]> {
   if (!inTauri) return paths.map((path) => ({ path, ok: true, error: null }));
-  return invoke<CleanOutcome[]>("clean_paths", { paths, permanent });
+  return invoke<CleanOutcome[]>("clean_caches", { paths, permanent });
 }
 
 export async function reveal(path: string) {

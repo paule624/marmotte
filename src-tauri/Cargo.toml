@@ -1,6 +1,6 @@
 [package]
-name = "exuvia"
-description = "Open-source disk cleaner for developers"
+name = "marmotte"
+description = "Put idle dev projects to sleep (free their node_modules, target, .venv) and wake them up later"
 authors = ["Paul-Emile Robert"]
 version.workspace = true
 edition.workspace = true
@@ -9,14 +9,14 @@ repository.workspace = true
 
 [lib]
 # The `_lib` suffix avoids a name clash with the bin on Windows (cargo#8519).
-name = "exuvia_lib"
+name = "marmotte_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-exuvia-core = { path = "../crates/exuvia-core" }
+marmotte-core = { path = "../crates/marmotte-core" }
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 tauri-plugin-dialog = "2"

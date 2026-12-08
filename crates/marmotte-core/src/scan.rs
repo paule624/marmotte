@@ -23,8 +23,9 @@ pub struct Finding {
     pub rule_name: String,
     pub ecosystem: String,
     pub safety: Safety,
-    pub regenerate: String,
-    /// The project folder that holds it (for caches, the cache folder itself).
+    /// What brings it back, in words: a command, or "rebuilt on the next build".
+    pub hint: String,
+    /// The folder that holds it (for caches, the cache folder itself).
     pub project: PathBuf,
     pub size_bytes: u64,
     /// Last time the project was touched, in seconds since the epoch.
@@ -111,7 +112,11 @@ pub fn scan_projects(
                 rule_name: rule.name.clone(),
                 ecosystem: rule.ecosystem.clone(),
                 safety: rule.safety,
-                regenerate: rule.regenerate.clone(),
+                hint: rule
+                    .wake
+                    .last()
+                    .map(|w| w.run.clone())
+                    .unwrap_or_else(|| "Se reconstruit au prochain build".into()),
                 project,
             }
         })
@@ -141,7 +146,7 @@ pub fn scan_caches(rules: &Rules) -> ScanReport {
             rule_name: rule.name.clone(),
             ecosystem: rule.ecosystem.clone(),
             safety: rule.safety,
-            regenerate: rule.regenerate.clone(),
+            hint: rule.regenerate.clone(),
             project: path.clone(),
         })
         .filter(|f| f.size_bytes > 0)
@@ -151,7 +156,7 @@ pub fn scan_caches(rules: &Rules) -> ScanReport {
 }
 
 fn report(root: PathBuf, mut findings: Vec<Finding>, dirs_visited: u64) -> ScanReport {
-    findings.sort_by(|a, b| b.size_bytes.cmp(&a.size_bytes));
+    findings.sort_by_key(|f| std::cmp::Reverse(f.size_bytes));
     ScanReport {
         root,
         total_bytes: findings.iter().map(|f| f.size_bytes).sum(),
@@ -160,7 +165,7 @@ fn report(root: PathBuf, mut findings: Vec<Finding>, dirs_visited: u64) -> ScanR
     }
 }
 
-fn mtime(p: &Path) -> Option<u64> {
+pub(crate) fn mtime(p: &Path) -> Option<u64> {
     let t = std::fs::metadata(p).ok()?.modified().ok()?;
     Some(t.duration_since(UNIX_EPOCH).unwrap_or_default().as_secs())
 }

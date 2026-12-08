@@ -1,10 +1,43 @@
-//! Tauri shell: exposes exuvia-core to the web UI. No logic lives here.
+//! Tauri shell: exposes marmotte-core to the web UI. No logic lives here.
 
-use exuvia_core::{
-    CleanMode, CleanOutcome, Rules, ScanOptions, ScanReport, clean, scan_caches, scan_projects,
+use marmotte_core::{
+    CleanMode, CleanOutcome, Dormitory, Finding, Project, Rules, ScanOptions, SleepRecord,
+    WakeCommand, clean, group_projects, scan_caches, scan_projects, sleep, wake, wake_plan,
 };
-use std::path::PathBuf;
-use tauri::{AppHandle, Emitter};
+use serde::Serialize;
+use std::path::{Path, PathBuf};
+use tauri::{AppHandle, Emitter, Manager};
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ProjectView {
+    #[serde(flatten)]
+    project: Project,
+    wake: Vec<WakeCommand>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Overview {
+    root: PathBuf,
+    awake: Vec<ProjectView>,
+    sleeping: Vec<SleepRecord>,
+    caches: Vec<Finding>,
+    dirs_visited: u64,
+}
+
+fn dormitory(app: &AppHandle) -> Result<Dormitory, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    Ok(Dormitory::load(&dir.join("dortoir.toml")))
+}
+
+fn mode(permanent: bool) -> CleanMode {
+    if permanent || cfg!(target_os = "android") {
+        CleanMode::Delete
+    } else {
+        CleanMode::Trash
+    }
+}
 
 #[tauri::command]
 fn default_root() -> Option<String> {
@@ -15,49 +48,86 @@ fn default_root() -> Option<String> {
     root.map(|p| p.to_string_lossy().into_owned())
 }
 
-#[tauri::command]
-fn rules() -> Rules {
-    Rules::builtin()
-}
-
-/// Scan `root` for project Dépouilles (and global caches when `include_caches`).
+/// Scan `root`: projects that could sleep, projects asleep, and shared caches.
 /// Emits `scan-progress` with the number of folders visited.
 #[tauri::command]
-async fn scan(app: AppHandle, root: String, include_caches: bool) -> Result<ScanReport, String> {
+async fn scan(app: AppHandle, root: String) -> Result<Overview, String> {
+    let mut dorm = dormitory(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let rules = Rules::builtin();
-        let mut report = scan_projects(
-            &rules,
-            &PathBuf::from(&root),
-            &ScanOptions::default(),
-            |n| {
-                let _ = app.emit("scan-progress", n);
-            },
-        );
-        if include_caches {
-            let caches = scan_caches(&rules);
-            report.total_bytes += caches.total_bytes;
-            report.findings.extend(caches.findings);
-            report
-                .findings
-                .sort_by(|a, b| b.size_bytes.cmp(&a.size_bytes));
+        let root = PathBuf::from(root);
+        let report = scan_projects(&rules, &root, &ScanOptions::default(), |n| {
+            let _ = app.emit("scan-progress", n);
+        });
+        let projects = group_projects(&report.findings, &root);
+
+        // A sleeping project that has its folders back was woken by hand: forget it.
+        let before = dorm.records.len();
+        dorm.records
+            .retain(|r| !projects.iter().any(|p| p.root == r.project) && r.project.exists());
+        if dorm.records.len() != before {
+            dorm.save()?;
         }
-        report
+
+        Ok(Overview {
+            awake: projects
+                .into_iter()
+                .map(|p| ProjectView {
+                    wake: wake_plan(&rules, &p),
+                    project: p,
+                })
+                .collect(),
+            sleeping: dorm.records,
+            caches: scan_caches(&rules).findings,
+            dirs_visited: report.dirs_visited,
+            root,
+        })
     })
     .await
-    .map_err(|e| e.to_string())
+    .map_err(|e| e.to_string())?
+}
+
+/// Scan `root` again (never trust the UI with paths to delete), then put that project to sleep.
+#[tauri::command]
+async fn sleep_project(
+    app: AppHandle,
+    root: String,
+    permanent: bool,
+) -> Result<SleepRecord, String> {
+    let mut dorm = dormitory(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let rules = Rules::builtin();
+        let root = PathBuf::from(root);
+        let report = scan_projects(&rules, &root, &ScanOptions::default(), |_| {});
+        let parent = root.parent().unwrap_or(Path::new("/"));
+        let project = group_projects(&report.findings, parent)
+            .into_iter()
+            .find(|p| p.root == root)
+            .ok_or("plus rien à endormir dans ce projet")?;
+        sleep(&rules, &mut dorm, &project, mode(permanent))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Run the project's wake commands. Emits `wake-log` with each output line.
+#[tauri::command]
+async fn wake_project(app: AppHandle, root: String) -> Result<(), String> {
+    let mut dorm = dormitory(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        wake(&mut dorm, Path::new(&root), |line| {
+            let _ = app.emit("wake-log", line.to_string());
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-async fn clean_paths(paths: Vec<String>, permanent: bool) -> Result<Vec<CleanOutcome>, String> {
-    let mode = if permanent || cfg!(target_os = "android") {
-        CleanMode::Delete
-    } else {
-        CleanMode::Trash
-    };
+async fn clean_caches(paths: Vec<String>, permanent: bool) -> Result<Vec<CleanOutcome>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
-        clean(&Rules::builtin(), &paths, mode)
+        clean(&Rules::builtin(), &paths, mode(permanent))
     })
     .await
     .map_err(|e| e.to_string())
@@ -70,9 +140,10 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             default_root,
-            rules,
             scan,
-            clean_paths
+            sleep_project,
+            wake_project,
+            clean_caches
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -1,6 +1,6 @@
 [package]
-name = "exuvia-core"
-description = "Find and reclaim the disk space your dev tools leave behind."
+name = "marmotte-core"
+description = "Put idle dev projects to sleep (free their node_modules, target, .venv) and wake them up later"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

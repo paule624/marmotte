@@ -4,11 +4,10 @@
 
 ## Contexte
 
-Un nettoyeur de disque qui supprime le mauvais dossier perd la confiance de tout le monde, pour toujours.
+Un outil qui supprime le mauvais dossier perd la confiance de tout le monde, pour toujours.
 
 ## Décision
 
-1. **Corbeille par défaut** (crate `trash`, macOS et freedesktop). La suppression définitive est une case à cocher explicite. Sur Android, sans corbeille, la suppression est définitive.
-2. **L'interface envoie des chemins, le moteur les revérifie** : chaque chemin doit être un vrai dossier (pas un lien symbolique) qu'une Recette reconnaît encore, ou un cache global connu. Sinon, refus.
-3. **Présélection prudente** : seulement les Dépouilles `safe` d'un projet inactif depuis 30 jours.
-4. Le scan ne suit pas les liens symboliques et n'entre pas dans `.git`.
+1. **Corbeille par défaut** (crate `trash`, macOS et freedesktop). La suppression définitive est une case à cocher. Sur Android, sans corbeille, elle est définitive.
+2. **L'interface envoie la racine d'un Projet, pas des chemins à supprimer** : le moteur re-scanne ce Projet, puis revérifie chaque dossier (vrai dossier, pas un lien symbolique, reconnu par une Recette) juste avant de le supprimer.
+3. Le scan ne suit pas les liens symboliques et n'entre ni dans `.git` ni dans `~/Library`.

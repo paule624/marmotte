@@ -1,217 +1,262 @@
 import { useEffect, useMemo, useState } from "react";
-import { cleanPaths, defaultRoot, inTauri, pickFolder, reveal, scan, type Finding, type ScanReport } from "./api";
-import { ago, bytes, color, daysAgo, shortPath } from "./format";
-import { Treemap, type GroupBy } from "./Treemap";
+import {
+  cleanCaches, defaultRoot, inTauri, pickFolder, reveal, scan, sleepProject, wakeProject,
+  type Overview, type Project, type SleepRecord,
+} from "./api";
+import { ago, bytes, date, daysAgo } from "./format";
 import "./App.css";
 
-type Status = { kind: "idle" } | { kind: "scanning"; dirs: number } | { kind: "error"; message: string };
+const thresholds = [
+  { days: 30, label: "1 mois" },
+  { days: 90, label: "3 mois" },
+  { days: 180, label: "6 mois" },
+  { days: 0, label: "Tous" },
+];
+
+type Busy = { root: string; action: "sleep" | "wake" } | null;
 
 export default function App() {
   const [root, setRoot] = useState("");
-  const [includeCaches, setIncludeCaches] = useState(true);
-  const [groupBy, setGroupBy] = useState<GroupBy>("ecosystem");
-  const [staleOnly, setStaleOnly] = useState(false);
-  const [report, setReport] = useState<ScanReport | null>(null);
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [focused, setFocused] = useState<string | null>(null);
+  const [data, setData] = useState<Overview | null>(null);
+  const [scanning, setScanning] = useState<number | null>(null);
+  const [threshold, setThreshold] = useState(90);
   const [permanent, setPermanent] = useState(false);
-  const [freed, setFreed] = useState<number | null>(null);
+  const [busy, setBusy] = useState<Busy>(null);
+  const [log, setLog] = useState<{ root: string; name: string; lines: string[]; error?: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     defaultRoot().then(setRoot);
   }, []);
 
-  const findings = useMemo(() => {
-    const all = report?.findings ?? [];
-    return staleOnly ? all.filter((f) => (daysAgo(f.lastModified) ?? 0) >= 30) : all;
-  }, [report, staleOnly]);
-
-  const byPath = useMemo(() => new Map(findings.map((f) => [f.path, f])), [findings]);
-  const selection = [...selected].map((p) => byPath.get(p)).filter((f): f is Finding => !!f);
-  const selectedBytes = selection.reduce((s, f) => s + f.sizeBytes, 0);
-  const focus = focused ? byPath.get(focused) : undefined;
+  const dozing = useMemo(
+    () => (data?.awake ?? []).filter((p) => (daysAgo(p.lastActivity) ?? 0) >= threshold),
+    [data, threshold],
+  );
+  const active = (data?.awake ?? []).filter((p) => !dozing.includes(p));
+  const dozingBytes = dozing.reduce((s, p) => s + p.totalBytes, 0);
+  const freedBytes = (data?.sleeping ?? []).reduce((s, r) => s + r.freedBytes, 0);
+  const biggest = Math.max(1, ...(data?.awake ?? []).map((p) => p.totalBytes));
 
   async function runScan() {
-    if (!root) return;
-    setStatus({ kind: "scanning", dirs: 0 });
-    setFreed(null);
-    setFocused(null);
+    setScanning(0);
+    setError(null);
     try {
-      const r = await scan(root, includeCaches, (dirs) => setStatus({ kind: "scanning", dirs }));
-      setReport(r);
-      // Pre-select what is safe and untouched for 30 days.
-      setSelected(
-        new Set(r.findings.filter((f) => f.safety === "safe" && (daysAgo(f.lastModified) ?? 0) >= 30).map((f) => f.path)),
-      );
-      setStatus({ kind: "idle" });
+      setData(await scan(root, setScanning));
     } catch (e) {
-      setStatus({ kind: "error", message: String(e) });
+      setError(String(e));
+    } finally {
+      setScanning(null);
     }
   }
 
-  async function choose() {
-    const picked = await pickFolder();
-    if (picked) setRoot(picked);
+  async function doSleep(p: Project) {
+    setBusy({ root: p.root, action: "sleep" });
+    setError(null);
+    try {
+      const rec = await sleepProject(p, permanent);
+      setData((d) => d && {
+        ...d,
+        awake: d.awake.filter((x) => x.root !== p.root),
+        sleeping: [rec, ...d.sleeping.filter((r) => r.project !== rec.project)],
+      });
+    } catch (e) {
+      setError(`${p.name} : ${e}`);
+    } finally {
+      setBusy(null);
+    }
   }
 
-  function toggle(path: string) {
-    setSelected((s) => {
-      const n = new Set(s);
-      n.has(path) ? n.delete(path) : n.add(path);
-      return n;
-    });
+  async function sleepAll() {
+    for (const p of dozing) await doSleep(p);
   }
 
-  async function cleanSelection() {
-    const out = await cleanPaths(selection.map((f) => f.path), permanent);
-    const done = new Set(out.filter((o) => o.ok).map((o) => o.path));
-    const failed = out.filter((o) => !o.ok);
-    setFreed(selection.filter((f) => done.has(f.path)).reduce((s, f) => s + f.sizeBytes, 0));
-    setReport((r) =>
-      r && {
-        ...r,
-        findings: r.findings.filter((f) => !done.has(f.path)),
-        totalBytes: r.totalBytes - selection.filter((f) => done.has(f.path)).reduce((s, f) => s + f.sizeBytes, 0),
-      },
-    );
-    setSelected(new Set());
-    if (failed.length) setStatus({ kind: "error", message: failed.map((f) => `${f.path} : ${f.error}`).join("\n") });
+  async function doWake(r: SleepRecord) {
+    setBusy({ root: r.project, action: "wake" });
+    setLog({ root: r.project, name: r.name, lines: [] });
+    try {
+      await wakeProject(r.project, (line) => setLog((l) => l && { ...l, lines: [...l.lines, line] }));
+      setData((d) => d && { ...d, sleeping: d.sleeping.filter((x) => x.project !== r.project) });
+    } catch (e) {
+      setLog((l) => l && { ...l, error: String(e) });
+    } finally {
+      setBusy(null);
+    }
   }
 
-  const scanning = status.kind === "scanning";
+  async function clearCache(path: string) {
+    const [out] = await cleanCaches([path], permanent);
+    if (out.ok) setData((d) => d && { ...d, caches: d.caches.filter((c) => c.path !== path) });
+    else setError(`${path} : ${out.error}`);
+  }
 
   return (
-    <div className="app">
-      <aside className="sidebar">
+    <div className="page">
+      <header className="top">
         <div className="brand">
-          <span className="logo">◐</span> Exuvia
-        </div>
-        <p className="tagline">Ce que tes outils de dev laissent derrière eux.</p>
-
-        <section>
-          <h3>Dossier</h3>
-          <div className="root" title={root}>{root || "…"}</div>
-          <button className="ghost" onClick={choose} disabled={!inTauri}>Choisir…</button>
-          <label className="check">
-            <input type="checkbox" checked={includeCaches} onChange={(e) => setIncludeCaches(e.target.checked)} />
-            Inclure les caches globaux
-          </label>
-          <button className="primary" onClick={runScan} disabled={scanning || !root}>
-            {scanning ? `Analyse… ${status.dirs.toLocaleString("fr-FR")} dossiers` : "Analyser"}
-          </button>
-        </section>
-
-        <section>
-          <h3>Regrouper par</h3>
-          <div className="seg">
-            <button className={groupBy === "ecosystem" ? "on" : ""} onClick={() => setGroupBy("ecosystem")}>Écosystème</button>
-            <button className={groupBy === "project" ? "on" : ""} onClick={() => setGroupBy("project")}>Projet</button>
-          </div>
-          <label className="check">
-            <input type="checkbox" checked={staleOnly} onChange={(e) => setStaleOnly(e.target.checked)} />
-            Projets inactifs depuis 30 j
-          </label>
-        </section>
-
-        {report && (
-          <section className="legend">
-            <h3>Écosystèmes</h3>
-            {[...new Set(findings.map((f) => f.ecosystem))].map((e) => (
-              <div key={e}>
-                <span className="dot" style={{ background: color(e) }} /> {e}
-              </div>
-            ))}
-          </section>
-        )}
-
-        <footer className="muted">
-          {report
-            ? `${report.dirsVisited.toLocaleString("fr-FR")} dossiers parcourus`
-            : "Rien n'est supprimé sans ton accord."}
-          {!inTauri && <div className="demo">Mode démo (navigateur)</div>}
-        </footer>
-      </aside>
-
-      <main className="main">
-        <header className="topbar">
+          <Marmot />
           <div>
-            <div className="crumb">{report ? shortPath(report.root, "") : "Aucune analyse"}</div>
-            {report && (
-              <div className="muted small">
-                {bytes(report.totalBytes)} récupérables · {report.findings.length} dépouilles
-              </div>
-            )}
+            <h1>Marmotte</h1>
+            <p>Endors les projets qui dorment déjà. Réveille-les quand tu en as besoin.</p>
           </div>
-          {freed != null && <div className="freed">{bytes(freed)} libérés 🎉</div>}
-        </header>
-        {status.kind === "error" && <pre className="error">{status.message}</pre>}
-        {report && findings.length > 0 ? (
-          <Treemap
-            findings={findings}
-            root={report.root}
-            groupBy={groupBy}
-            selected={selected}
-            focused={focused}
-            onToggle={toggle}
-            onFocus={setFocused}
-          />
-        ) : (
-          <div className="empty">
-            {scanning ? "Analyse en cours…" : report ? "Rien à nettoyer ici. Bravo." : "Choisis un dossier puis lance l'analyse."}
-          </div>
-        )}
-        <div className="hint muted small">Clic : détails · Double-clic ou ⌘-clic : sélectionner</div>
-      </main>
+        </div>
+        <div className="folder">
+          <code title={root}>{root || "…"}</code>
+          {inTauri && <button className="link" onClick={async () => { const p = await pickFolder(); if (p) setRoot(p); }}>Changer</button>}
+          <button className="primary" onClick={runScan} disabled={scanning != null || !root}>
+            {scanning != null ? `${scanning.toLocaleString("fr-FR")} dossiers…` : data ? "Relancer" : "Chercher mes projets"}
+          </button>
+        </div>
+      </header>
 
-      <aside className="panel">
-        {focus ? (
-          <section>
-            <h3>Détail</h3>
-            <div className="detail-title">
-              <span className="dot" style={{ background: color(focus.ecosystem) }} /> {focus.ruleName}
+      {error && <pre className="error" onClick={() => setError(null)}>{error}</pre>}
+
+      {!data ? (
+        <div className="welcome">
+          <Marmot big />
+          <p>Marmotte cherche tes projets, regarde depuis quand tu n'y as pas touché, et te propose d'endormir ceux qui dorment : leurs <code>node_modules</code>, <code>target</code> et <code>.venv</code> partent à la corbeille, et Marmotte note la commande pour les réveiller.</p>
+          {!inTauri && <p className="muted">Mode démo dans le navigateur : les données sont inventées.</p>}
+        </div>
+      ) : (
+        <>
+          <section className="hero">
+            <div>
+              <div className="hero-n">{bytes(dozingBytes)}</div>
+              <div className="muted">dans {dozing.length} projet{dozing.length > 1 ? "s" : ""} sans activité depuis</div>
+              <div className="seg">
+                {thresholds.map((t) => (
+                  <button key={t.days} className={threshold === t.days ? "on" : ""} onClick={() => setThreshold(t.days)}>{t.label}</button>
+                ))}
+              </div>
             </div>
-            <dl>
-              <dt>Taille</dt><dd>{bytes(focus.sizeBytes)}</dd>
-              <dt>Projet</dt><dd className="path">{shortPath(focus.project, report?.root ?? "")}</dd>
-              <dt>Dernière activité</dt><dd>{ago(focus.lastModified)}</dd>
-              <dt>Sûreté</dt><dd>{focus.safety === "safe" ? "Régénérable" : "⚠️ À vérifier"}</dd>
-              {focus.regenerate && (<><dt>Pour le retrouver</dt><dd><code>{focus.regenerate}</code></dd></>)}
-            </dl>
-            <div className="row">
-              <button className="ghost" onClick={() => toggle(focus.path)}>
-                {selected.has(focus.path) ? "Retirer de la sélection" : "Sélectionner"}
+            <div className="hero-side">
+              <button className="sleep big" disabled={!dozing.length || busy != null} onClick={sleepAll}>
+                Endormir les {dozing.length}
               </button>
-              <button className="ghost" onClick={() => reveal(focus.path)} disabled={!inTauri}>Afficher</button>
+              {freedBytes > 0 && <div className="muted small">Déjà {bytes(freedBytes)} rendus par les projets endormis</div>}
             </div>
           </section>
-        ) : (
-          <section className="muted small">Clique sur une case pour voir ce que c'est.</section>
-        )}
 
-        <section className="selection">
-          <h3>Sélection</h3>
-          <div className="big">{bytes(selectedBytes)}</div>
-          <div className="muted small">{selection.length} dossiers</div>
-          <ul>
-            {selection.slice(0, 8).map((f) => (
-              <li key={f.path} onClick={() => setFocused(f.path)}>
-                <span className="dot" style={{ background: color(f.ecosystem) }} />
-                <span className="ellipsis">{shortPath(f.path, report?.root ?? "")}</span>
-                <span className="muted">{bytes(f.sizeBytes)}</span>
-              </li>
-            ))}
-            {selection.length > 8 && <li className="muted">+ {selection.length - 8} autres</li>}
-          </ul>
-          <label className="check">
-            <input type="checkbox" checked={permanent} onChange={(e) => setPermanent(e.target.checked)} />
-            Supprimer définitivement (sinon : corbeille)
-          </label>
-          <button className="danger" disabled={!selection.length} onClick={cleanSelection}>
-            {permanent ? "Supprimer" : "Envoyer à la corbeille"}
-          </button>
-        </section>
-      </aside>
+          <h2>À endormir <span className="muted">· {dozing.length}</span></h2>
+          {dozing.length ? dozing.map((p) => (
+            <ProjectRow key={p.root} p={p} root={data.root} biggest={biggest} busy={busy} onSleep={doSleep} />
+          )) : <p className="muted empty">Aucun projet inactif depuis aussi longtemps.</p>}
+
+          {log && !data.sleeping.some((r) => r.project === log.root) && (
+            <div className="row awoke">
+              <div className="sun" />
+              <div className="info">
+                <div className="name">{log.name} est réveillé</div>
+                <pre className="log">{log.lines.join("\n")}</pre>
+              </div>
+              <button className="ghost" onClick={() => setLog(null)}>OK</button>
+            </div>
+          )}
+
+          {data.sleeping.length > 0 && (
+            <>
+              <h2>Endormis <span className="muted">· {data.sleeping.length}</span></h2>
+              {data.sleeping.map((r) => (
+                <div key={r.project} className="row asleep">
+                  <div className="zz">z<sup>z</sup></div>
+                  <div className="info">
+                    <div className="name">{r.name}</div>
+                    <div className="muted small">Endormi le {date(r.sleptAt)} · {bytes(r.freedBytes)} rendus</div>
+                    <div className="cmds">
+                      {r.wake.length ? r.wake.map((c) => <code key={c.cwd + c.run}>{c.run}</code>) : <span className="muted small">Se reconstruit au prochain build</span>}
+                    </div>
+                    {log?.root === r.project && (
+                      <pre className={`log ${log.error ? "failed" : ""}`}>{[...log.lines, log.error].filter(Boolean).join("\n")}</pre>
+                    )}
+                  </div>
+                  <button className="wake" disabled={busy != null} onClick={() => doWake(r)}>
+                    {busy?.root === r.project ? "Réveil…" : "Réveiller"}
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
+
+          {active.length > 0 && (
+            <details>
+              <summary><h2>Actifs <span className="muted">· {active.length} · {bytes(active.reduce((s, p) => s + p.totalBytes, 0))}</span></h2></summary>
+              {active.map((p) => (
+                <ProjectRow key={p.root} p={p} root={data.root} biggest={biggest} busy={busy} onSleep={doSleep} />
+              ))}
+            </details>
+          )}
+
+          {data.caches.length > 0 && (
+            <details>
+              <summary><h2>Caches partagés <span className="muted">· {bytes(data.caches.reduce((s, c) => s + c.sizeBytes, 0))}</span></h2></summary>
+              <p className="muted small">Pas liés à un projet : ils se re-remplissent à la prochaine installation.</p>
+              {data.caches.map((c) => (
+                <div key={c.path} className="row cache">
+                  <div className="info">
+                    <div className="name">{c.ruleName}</div>
+                    <div className="muted small path">{c.path}</div>
+                  </div>
+                  <div className="size">{bytes(c.sizeBytes)}</div>
+                  <button className="ghost" onClick={() => clearCache(c.path)}>Vider</button>
+                </div>
+              ))}
+            </details>
+          )}
+
+          <footer className="muted small">
+            <label><input type="checkbox" checked={permanent} onChange={(e) => setPermanent(e.target.checked)} /> Supprimer définitivement au lieu de mettre à la corbeille</label>
+            <span>{data.dirsVisited.toLocaleString("fr-FR")} dossiers parcourus</span>
+          </footer>
+        </>
+      )}
     </div>
+  );
+}
+
+function ProjectRow({ p, root, biggest, busy, onSleep }: {
+  p: Project; root: string; biggest: number; busy: Busy; onSleep: (p: Project) => void;
+}) {
+  const rel = p.root.startsWith(root) ? p.root.slice(root.length).replace(/^\//, "") : p.root;
+  const days = daysAgo(p.lastActivity) ?? 0;
+  return (
+    <div className="row">
+      <div className="age" title={p.isGit ? "Dernier commit ou checkout" : "Date du dossier"}>
+        <span className={`moon m${Math.min(4, Math.floor(days / 60))}`} />
+        <span className="small">{ago(p.lastActivity)}</span>
+      </div>
+      <div className="info">
+        <div className="name" onDoubleClick={() => reveal(p.root)}>{p.name}{rel !== p.name && <span className="muted small"> {rel}</span>}</div>
+        <div className="chips">
+          {p.findings.map((f) => <span key={f.path} className="chip" title={f.path}>{f.ruleName} · {bytes(f.sizeBytes)}</span>)}
+        </div>
+        <div className="muted small">
+          Pour le réveiller : {p.wake.length ? p.wake.map((c) => <code key={c.cwd + c.run}>{c.run}</code>) : "rien, ça se reconstruit au prochain build"}
+        </div>
+      </div>
+      <div className="size">
+        {bytes(p.totalBytes)}
+        <div className="bar"><div style={{ width: `${(p.totalBytes / biggest) * 100}%` }} /></div>
+      </div>
+      <button className="sleep" disabled={busy != null} onClick={() => onSleep(p)}>
+        {busy?.root === p.root ? "…" : "Endormir"}
+      </button>
+    </div>
+  );
+}
+
+/** The mascot, drawn in code: a round marmot, eyes closed. */
+function Marmot({ big = false }: { big?: boolean }) {
+  const s = big ? 120 : 44;
+  return (
+    <svg width={s} height={s} viewBox="0 0 64 64" aria-hidden>
+      <ellipse cx="32" cy="38" rx="22" ry="20" fill="#a8774f" />
+      <circle cx="14" cy="20" r="6" fill="#a8774f" /><circle cx="50" cy="20" r="6" fill="#a8774f" />
+      <circle cx="14" cy="20" r="3" fill="#7a5233" /><circle cx="50" cy="20" r="3" fill="#7a5233" />
+      <ellipse cx="32" cy="30" rx="20" ry="17" fill="#c08f63" />
+      <ellipse cx="32" cy="40" rx="10" ry="7" fill="#ead2b4" />
+      <path d="M21 29q4 3 8 0M35 29q4 3 8 0" stroke="#3b2a1e" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <ellipse cx="32" cy="36" rx="3" ry="2" fill="#3b2a1e" />
+      <rect x="29" y="40" width="6" height="4" rx="1" fill="#fff" />
+    </svg>
   );
 }

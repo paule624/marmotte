@@ -941,34 +941,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "exuvia"
-version = "0.1.0"
-dependencies = [
- "dirs 6.0.0",
- "exuvia-core",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-opener",
-]
-
-[[package]]
-name = "exuvia-core"
-version = "0.1.0"
-dependencies = [
- "dirs 6.0.0",
- "rayon",
- "serde",
- "tempfile",
- "thiserror 2.0.21",
- "toml 0.9.12+spec-1.1.0",
- "trash",
- "walkdir",
-]
-
-[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2054,6 +2026,34 @@ dependencies = [
  "log",
  "tendril",
  "web_atoms",
+]
+
+[[package]]
+name = "marmotte"
+version = "0.1.0"
+dependencies = [
+ "dirs 6.0.0",
+ "marmotte-core",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-opener",
+]
+
+[[package]]
+name = "marmotte-core"
+version = "0.1.0"
+dependencies = [
+ "dirs 6.0.0",
+ "rayon",
+ "serde",
+ "tempfile",
+ "thiserror 2.0.21",
+ "toml 0.9.12+spec-1.1.0",
+ "trash",
+ "walkdir",
 ]
 
 [[package]]

@@ -1,4 +1,6 @@
-# Dépouilles trouvées dans les projets. Voir rules/README.md.
+# Ce que les projets laissent derrière eux. Voir rules/README.md.
+# `wake` : comment réveiller le projet. La première étape dont le fichier `if` existe est lancée.
+# `wake = []` : rien à lancer, ça se reconstruit au prochain build.
 
 # --- JavaScript / TypeScript ---
 [[project]]
@@ -8,7 +10,13 @@ ecosystem = "JavaScript"
 dir = "node_modules"
 markers = ["package.json"]
 safety = "safe"
-regenerate = "npm install / pnpm install / yarn"
+wake = [
+  { if = "pnpm-lock.yaml", run = "pnpm install" },
+  { if = "yarn.lock", run = "yarn install" },
+  { if = "bun.lockb", run = "bun install" },
+  { if = "bun.lock", run = "bun install" },
+  { run = "npm install" },
+]
 
 [[project]]
 id = "next"
@@ -17,7 +25,7 @@ ecosystem = "JavaScript"
 dir = ".next"
 markers = ["package.json"]
 safety = "safe"
-regenerate = "next build"
+wake = []
 
 [[project]]
 id = "nuxt"
@@ -26,7 +34,7 @@ ecosystem = "JavaScript"
 dir = ".nuxt"
 markers = ["package.json"]
 safety = "safe"
-regenerate = "nuxt build"
+wake = []
 
 [[project]]
 id = "svelte-kit"
@@ -35,7 +43,7 @@ ecosystem = "JavaScript"
 dir = ".svelte-kit"
 markers = ["package.json"]
 safety = "safe"
-regenerate = "vite build"
+wake = []
 
 [[project]]
 id = "turbo"
@@ -44,7 +52,7 @@ ecosystem = "JavaScript"
 dir = ".turbo"
 markers = ["package.json", "turbo.json"]
 safety = "safe"
-regenerate = "turbo run build"
+wake = []
 
 [[project]]
 id = "parcel-cache"
@@ -53,7 +61,7 @@ ecosystem = "JavaScript"
 dir = ".parcel-cache"
 markers = ["package.json"]
 safety = "safe"
-regenerate = "parcel build"
+wake = []
 
 [[project]]
 id = "expo"
@@ -62,7 +70,7 @@ ecosystem = "JavaScript"
 dir = ".expo"
 markers = ["package.json", "app.json"]
 safety = "safe"
-regenerate = "expo start"
+wake = []
 
 # --- Rust ---
 [[project]]
@@ -72,7 +80,7 @@ ecosystem = "Rust"
 dir = "target"
 markers = ["Cargo.toml"]
 safety = "safe"
-regenerate = "cargo build"
+wake = []
 
 # --- Python ---
 [[project]]
@@ -82,7 +90,12 @@ ecosystem = "Python"
 dir = ".venv"
 inner_markers = ["pyvenv.cfg"]
 safety = "safe"
-regenerate = "python -m venv .venv && pip install -r requirements.txt"
+wake = [
+  { if = "uv.lock", run = "uv sync" },
+  { if = "poetry.lock", run = "poetry install" },
+  { if = "requirements.txt", run = "python3 -m venv .venv && .venv/bin/pip install -r requirements.txt" },
+  { run = "python3 -m venv .venv" },
+]
 
 [[project]]
 id = "python-venv-plain"
@@ -91,7 +104,10 @@ ecosystem = "Python"
 dir = "venv"
 inner_markers = ["pyvenv.cfg"]
 safety = "safe"
-regenerate = "python -m venv venv && pip install -r requirements.txt"
+wake = [
+  { if = "requirements.txt", run = "python3 -m venv venv && venv/bin/pip install -r requirements.txt" },
+  { run = "python3 -m venv venv" },
+]
 
 [[project]]
 id = "pycache"
@@ -99,7 +115,7 @@ name = "__pycache__"
 ecosystem = "Python"
 dir = "__pycache__"
 safety = "safe"
-regenerate = "Automatique au prochain lancement"
+wake = []
 
 [[project]]
 id = "pytest-cache"
@@ -107,7 +123,7 @@ name = "Pytest / mypy / ruff caches"
 ecosystem = "Python"
 dir = ".pytest_cache"
 safety = "safe"
-regenerate = "Automatique"
+wake = []
 
 [[project]]
 id = "tox"
@@ -116,7 +132,7 @@ ecosystem = "Python"
 dir = ".tox"
 markers = ["tox.ini", "pyproject.toml", "setup.py"]
 safety = "safe"
-regenerate = "tox"
+wake = []
 
 # --- JVM / Android ---
 [[project]]
@@ -126,7 +142,7 @@ ecosystem = "JVM / Android"
 dir = "build"
 markers = ["build.gradle", "build.gradle.kts"]
 safety = "safe"
-regenerate = "./gradlew build"
+wake = []
 
 [[project]]
 id = "gradle-project-cache"
@@ -135,7 +151,7 @@ ecosystem = "JVM / Android"
 dir = ".gradle"
 markers = ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"]
 safety = "safe"
-regenerate = "./gradlew build"
+wake = []
 
 [[project]]
 id = "maven-target"
@@ -144,7 +160,7 @@ ecosystem = "JVM / Android"
 dir = "target"
 markers = ["pom.xml"]
 safety = "safe"
-regenerate = "mvn package"
+wake = []
 
 # --- Apple ---
 [[project]]
@@ -154,7 +170,7 @@ ecosystem = "Apple"
 dir = "Pods"
 markers = ["Podfile"]
 safety = "safe"
-regenerate = "pod install"
+wake = [{ run = "pod install" }]
 
 # --- Flutter / Dart ---
 [[project]]
@@ -164,7 +180,7 @@ ecosystem = "Flutter / Dart"
 dir = ".dart_tool"
 markers = ["pubspec.yaml"]
 safety = "safe"
-regenerate = "dart pub get"
+wake = [{ if = "pubspec.yaml", run = "dart pub get" }]
 
 [[project]]
 id = "flutter-build"
@@ -173,7 +189,7 @@ ecosystem = "Flutter / Dart"
 dir = "build"
 markers = ["pubspec.yaml"]
 safety = "safe"
-regenerate = "flutter build"
+wake = []
 
 # --- .NET ---
 [[project]]
@@ -183,7 +199,7 @@ ecosystem = ".NET"
 dir = "bin"
 markers = ["*.csproj", "*.fsproj"]
 safety = "safe"
-regenerate = "dotnet build"
+wake = []
 
 [[project]]
 id = "dotnet-obj"
@@ -192,7 +208,7 @@ ecosystem = ".NET"
 dir = "obj"
 markers = ["*.csproj", "*.fsproj"]
 safety = "safe"
-regenerate = "dotnet build"
+wake = []
 
 # --- PHP ---
 [[project]]
@@ -202,7 +218,7 @@ ecosystem = "PHP"
 dir = "vendor"
 markers = ["composer.json"]
 safety = "caution"
-regenerate = "composer install (attention aux vendor commités)"
+wake = [{ run = "composer install" }]
 
 # --- Elixir ---
 [[project]]
@@ -212,7 +228,7 @@ ecosystem = "Elixir"
 dir = "_build"
 markers = ["mix.exs"]
 safety = "safe"
-regenerate = "mix compile"
+wake = []
 
 [[project]]
 id = "mix-deps"
@@ -221,7 +237,7 @@ ecosystem = "Elixir"
 dir = "deps"
 markers = ["mix.exs"]
 safety = "safe"
-regenerate = "mix deps.get"
+wake = [{ run = "mix deps.get" }]
 
 # --- Haskell / Zig / Elm ---
 [[project]]
@@ -231,7 +247,7 @@ ecosystem = "Haskell"
 dir = ".stack-work"
 markers = ["stack.yaml"]
 safety = "safe"
-regenerate = "stack build"
+wake = []
 
 [[project]]
 id = "zig-cache"
@@ -240,7 +256,7 @@ ecosystem = "Zig"
 dir = ".zig-cache"
 markers = ["build.zig"]
 safety = "safe"
-regenerate = "zig build"
+wake = []
 
 [[project]]
 id = "elm-stuff"
@@ -249,7 +265,7 @@ ecosystem = "Elm"
 dir = "elm-stuff"
 markers = ["elm.json"]
 safety = "safe"
-regenerate = "elm make"
+wake = []
 
 # --- Terraform ---
 [[project]]
@@ -258,4 +274,4 @@ name = "Terraform (.terraform)"
 ecosystem = "Terraform"
 dir = ".terraform"
 safety = "safe"
-regenerate = "terraform init"
+wake = [{ run = "terraform init" }]

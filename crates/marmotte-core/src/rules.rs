@@ -27,7 +27,19 @@ pub struct ProjectRule {
     #[serde(default)]
     pub inner_markers: Vec<String>,
     pub safety: Safety,
-    pub regenerate: String,
+    /// How to bring it back. Empty: it rebuilds itself on the next build.
+    #[serde(default)]
+    pub wake: Vec<WakeStep>,
+}
+
+/// One way to bring a Dépouille back. The first step whose `if` file exists wins.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WakeStep {
+    /// A file looked up from the Dépouille's folder up to the project root (e.g. a lockfile).
+    /// The command runs where it is found. No `if`: always applies, runs next to the Dépouille.
+    #[serde(default, rename = "if")]
+    pub if_file: Option<String>,
+    pub run: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -59,7 +71,7 @@ pub enum RulesError {
 }
 
 impl Rules {
-    /// The Recettes shipped with Exuvia.
+    /// The Recettes shipped with Marmotte.
     pub fn builtin() -> Self {
         Self::from_sources(BUILTIN).expect("built-in rules must be valid (checked by tests)")
     }

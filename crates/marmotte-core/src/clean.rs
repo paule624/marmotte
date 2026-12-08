@@ -21,7 +21,7 @@ pub struct CleanOutcome {
 
 /// Remove the given folders. Each one is checked again first: it must still be a folder that a
 /// Recette recognises (project Dépouille or known cache). Anything else is refused, so a bug in
-/// the UI can never turn Exuvia into `rm -rf` on an arbitrary path.
+/// the UI can never turn Marmotte into `rm -rf` on an arbitrary path.
 pub fn clean(rules: &Rules, paths: &[PathBuf], mode: CleanMode) -> Vec<CleanOutcome> {
     paths
         .iter()

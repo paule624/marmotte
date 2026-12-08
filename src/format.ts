@@ -28,20 +28,6 @@ export function shortPath(path: string, root: string): string {
   return path.startsWith(root) ? path.slice(root.length).replace(/^\//, "") || path : path;
 }
 
-const palette: Record<string, string> = {
-  JavaScript: "#f2c94c",
-  Rust: "#f2994a",
-  Python: "#56ccf2",
-  "JVM / Android": "#6fcf97",
-  Apple: "#9b8cff",
-  "Flutter / Dart": "#2dd4bf",
-  ".NET": "#bb6bd9",
-  PHP: "#8c9eff",
-  Go: "#4dd0e1",
-  Elixir: "#c084fc",
-  Système: "#94a3b8",
-};
-
-export function color(ecosystem: string): string {
-  return palette[ecosystem] ?? "#94a3b8";
+export function date(secs: number): string {
+  return new Date(secs * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 }
