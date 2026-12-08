@@ -28,7 +28,13 @@ struct Overview {
 
 fn burrowitory(app: &AppHandle) -> Result<Burrow, String> {
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    Ok(Burrow::load(&dir.join("burrow.toml")))
+    let path = dir.join("burrow.toml");
+    // Before v0.2 the file was called dortoir.toml.
+    let old = dir.join("dortoir.toml");
+    if !path.exists() && old.exists() {
+        std::fs::rename(&old, &path).map_err(|e| e.to_string())?;
+    }
+    Ok(Burrow::load(&path))
 }
 
 fn mode(permanent: bool) -> CleanMode {
