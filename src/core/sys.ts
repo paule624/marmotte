@@ -1,0 +1,69 @@
+/**
+ * Everything the engine needs from the machine. The app provides it through a few small Rust
+ * commands (src-tauri), the tests through Node (tests/node-sys.ts). No logic lives behind it.
+ */
+export type EntryKind = "dir" | "file" | "symlink";
+
+export interface Entry {
+  name: string;
+  kind: EntryKind;
+}
+
+export interface Stat {
+  kind: EntryKind;
+  /** Last modification, in seconds since the epoch. */
+  mtime: number;
+}
+
+export interface RunResult {
+  ok: boolean;
+  /** stdout only (with `onLine`, stdout and stderr merged). */
+  output: string;
+}
+
+export interface Sys {
+  /** "macos", "linux", "android"… */
+  os: string;
+  home: string;
+  /** Where Marmotte keeps its own files (burrow.toml). */
+  dataDir: string;
+  /** The entries of each folder, or null when it cannot be read. One round trip for all. */
+  list(dirs: string[]): Promise<(Entry[] | null)[]>;
+  /** lstat of each path (symlinks are not followed), or null when it does not exist. */
+  stat(paths: string[]): Promise<(Stat | null)[]>;
+  readText(path: string): Promise<string | null>;
+  /** Creates the parent folders. */
+  writeText(path: string, text: string): Promise<void>;
+  rename(from: string, to: string): Promise<void>;
+  /** Bytes each folder really takes on disk, without following symlinks. */
+  dirSize(dirs: string[]): Promise<number[]>;
+  /** Move a folder to the Trash, or delete it for good. Throws on failure. */
+  remove(path: string, permanent: boolean): Promise<void>;
+  /**
+   * Run `cmd` in a login shell (so a GUI app gets the same PATH as a terminal: nvm, Homebrew,
+   * Docker Desktop…), in `cwd`. `onLine` gets each output line as it comes.
+   */
+  run(cmd: string, cwd?: string | null, onLine?: (line: string) => void): Promise<RunResult>;
+}
+
+/** Paths are POSIX on every platform Marmotte runs on. */
+export const path = {
+  join: (...parts: string[]) => parts.filter(Boolean).join("/").replace(/\/+/g, "/"),
+  parent: (p: string) => {
+    const i = p.replace(/\/+$/, "").lastIndexOf("/");
+    return i <= 0 ? (p.startsWith("/") ? "/" : "") : p.slice(0, i);
+  },
+  name: (p: string) => p.replace(/\/+$/, "").split("/").pop() ?? "",
+  relative: (from: string, to: string) =>
+    to === from ? "." : to.startsWith(from.replace(/\/$/, "") + "/") ? to.slice(from.replace(/\/$/, "").length + 1) : to,
+};
+
+export async function exists(sys: Sys, p: string): Promise<boolean> {
+  return (await sys.stat([p]))[0] !== null;
+}
+
+export async function isDir(sys: Sys, p: string): Promise<boolean> {
+  return (await sys.stat([p]))[0]?.kind === "dir";
+}
+
+export const now = () => Math.floor(Date.now() / 1000);

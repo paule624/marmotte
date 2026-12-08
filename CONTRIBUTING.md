@@ -2,17 +2,17 @@
 
 Thanks! Three ways to help, from easiest to most technical.
 
-## 1. Add a recipe (5 minutes, no Rust)
+## 1. Add a recipe (5 minutes, no code)
 
 Your favourite tool leaves gigabytes in your projects and Marmotte doesn't see them, or doesn't know how to wake them? Add an entry to [`rules/projects.toml`](rules/projects.toml) or [`rules/caches.toml`](rules/caches.toml). The format is described in [`rules/README.md`](rules/README.md).
 
 Before opening the PR:
 
 ```bash
-cargo test -p marmotte-core
+pnpm test
 ```
 
-The `builtin_rules_parse` test checks that the TOML is valid and that ids are unique.
+The `built-in rules parse` test checks that the TOML is valid and that ids are unique.
 
 ## 2. Report a false positive
 
@@ -20,8 +20,8 @@ Marmotte offered to put something to sleep that it shouldn't have, or a wake-up 
 
 ## 3. Code
 
-- The engine (`crates/marmotte-core`) has no Tauri dependency. All the logic lives there, with its tests.
-- `src-tauri` only relays.
+- The engine (`src/core`) is TypeScript and has no Tauri dependency: it talks to the machine through the small `Sys` interface (`src/core/sys.ts`). All the logic lives there; its tests run on Node (`tests/`, vitest).
+- `src-tauri` only implements `Sys` in Rust: list and size folders, Trash, run a command. Add logic there only if TypeScript cannot do it fast enough.
 - `pnpm dev` runs the UI in a browser with demo data (`src/mock.ts`).
 
-Conventions: `cargo fmt`, `cargo clippy`, and `pnpm build` must pass.
+Conventions: `pnpm build`, `pnpm test`, `cargo fmt` and `cargo clippy` must pass.

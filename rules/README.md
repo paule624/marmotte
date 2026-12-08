@@ -1,8 +1,8 @@
 # Recipes
 
-Each `.toml` file in this folder describes **Leftovers**: what dev tools leave on disk, that can be regenerated, and how Marmotte wakes them up. It's the easiest part to extend: a PR that adds a recipe doesn't touch Rust or the UI.
+Each `.toml` file in this folder describes **Leftovers**: what dev tools leave on disk, that can be regenerated, and how Marmotte wakes them up. It's the easiest part to extend: a PR that adds a recipe doesn't touch the engine or the UI.
 
-Recipes are embedded in the binary at compile time (`crates/marmotte-core/src/rules.rs`).
+Recipes are bundled with the app at build time (`src/core/rules.ts`).
 
 ## Project Leftover (`[[project]]`)
 
@@ -43,4 +43,4 @@ regenerate = "Rebuilt by Xcode"
 - Only target what **regenerates** (builds, dependencies, caches). Never code or user data.
 - When in doubt, `safety = "caution"`.
 - Always a marker (`markers` or `inner_markers`) for generic names like `build` or `target`.
-- Add a case in `crates/marmotte-core/tests/` if the recipe has a trap.
+- Add a case in `tests/scan.test.ts` if the recipe has a trap.

@@ -1,6 +1,6 @@
 # 0001: Tauri v2, with a separate Rust core
 
-**Status**: accepted, 2026-12-08
+**Status**: accepted, 2026-12-08. The engine part is superseded by [0005](0005-the-engine-is-typescript.md): the engine is now TypeScript.
 
 ## Context
 

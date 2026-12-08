@@ -4,7 +4,7 @@
 
 ## Context
 
-Marmotte is only as good as the list of Leftovers it recognises and knows how to bring back. That list has to grow with the community, without every contributor reading Rust.
+Marmotte is only as good as the list of Leftovers it recognises and knows how to bring back. That list has to grow with the community, without every contributor reading the engine.
 
 ## Decision
 
@@ -16,5 +16,5 @@ Each Recipe is a TOML entry in `rules/`, embedded in the binary at compile time 
 
 ## Consequences
 
-- Supporting a new tool is a PR of a few lines, checked by `cargo test`.
+- Supporting a new tool is a PR of a few lines, checked by `pnpm test`.
 - Recipes cannot be loaded from outside yet (`~/.config/marmotte`). To add when someone needs it.

@@ -109,6 +109,11 @@ export function mockOverview(root: string): Overview {
       { id: "build-cache", reclaimableBytes: 5_100_000_000 },
       { id: "unused-images", reclaimableBytes: 8_500_000_000 },
     ],
+    toolchains: [
+      { id: "node:/Users/demo/.nvm/versions/node/v16.20.2", kind: "node-version", label: "v16.20.2", manager: "nvm", sizeBytes: 96 * mb, count: 1 },
+      { id: "node:/Users/demo/.nvm/versions/node/v18.17.0", kind: "node-version", label: "v18.17.0", manager: "nvm", sizeBytes: 104 * mb, count: 1 },
+      { id: "simulators:unavailable", kind: "unavailable-simulators", label: "7", manager: "Xcode", sizeBytes: 6_300 * mb, count: 7 },
+    ],
     dirsVisited: 48_213,
   };
 }

@@ -62,3 +62,6 @@ export function groupBy(items: { key: string; bytes: number }[]) {
   }
   return [...m.values()].sort((a, b) => b.bytes - a.bytes);
 }
+
+/** The message of an error, whatever was thrown. */
+export const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));

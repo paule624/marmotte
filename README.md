@@ -14,13 +14,15 @@ Cleaners (`npkill`, `kondo`, DaisyDisk, CleanMyMac) answer "what takes up space?
 
 - **The project, not the folder.** A pnpm monorepo is *one* project, woken up by *one* `pnpm install` at its root.
 - **Inactivity, not size.** 1, 3 or 6 months without a commit.
+- **Docker too**: the images a project's compose file built go to sleep with it, and `docker compose build` brings them back.
+- **The Pantry** holds what belongs to no project: global caches, Docker build cache, Node versions no project asks for, iOS simulators whose runtime is gone.
 - **Waking up**, which no other tool does: Marmotte picks the right command from the lockfiles (`pnpm-lock.yaml` → `pnpm install`, `uv.lock` → `uv sync`…) and runs it in your login shell, with your PATH.
 
 ## Safety
 
 - **Trash by default**, permanent deletion as an option.
 - **Markers required**: a `target/` is only touched if a `Cargo.toml` or `pom.xml` sits next to it, a `.venv/` only if it holds a `pyvenv.cfg`.
-- **The core does not trust the UI**: before putting a project to sleep, it scans it again and checks every folder against the recipes.
+- **Every removal is checked again**: before putting a project to sleep, the engine scans it again and checks every folder against the recipes.
 - **Nothing is written into your projects**: the list of sleeping projects lives in the app's data folder (`burrow.toml`).
 
 ## Platforms
@@ -40,16 +42,17 @@ You need [Rust](https://rustup.rs), Node 22+, pnpm, and the [Tauri prerequisites
 pnpm install
 pnpm tauri dev              # the app
 pnpm dev                    # the UI alone, in a browser, with demo data
-cargo test -p marmotte-core # the engine's tests
+pnpm test                   # the engine's tests (Node, no Tauri needed)
 ```
 
 ## Layout
 
 ```
 rules/                  TOML recipes: what each tool leaves behind, and how to wake it
-crates/marmotte-core/   The Rust engine, no Tauri: scan, projects, sleep, wake, tests
-src-tauri/              The Tauri v2 shell, which relays the engine
-src/                    The React + TypeScript UI
+src/core/               The engine, in TypeScript: scan, projects, Docker, toolchains, sleep, wake
+src-tauri/              The Tauri v2 shell: a few system calls (list, size, Trash, run), no logic
+src/                    The React UI
+tests/                  The engine's tests, run on Node with vitest
 docs/adr/               Decisions
 CONTEXT.md              The vocabulary (Leftover, Recipe, Marker, Burrow…)
 ```

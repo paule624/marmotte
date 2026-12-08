@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  cleanCaches, defaultRoot, emptyDocker, inTauri, pickFolder, reveal, scan, sleepProject, wakeProject,
+  cleanCaches, defaultRoot, emptyDocker, removeToolchain, inTauri, pickFolder, reveal, scan, sleepProject, wakeProject,
   type Overview, type Project, type SleepRecord,
 } from "./api";
 import { Burrow } from "./Burrow";
-import { bytes, daysAgo, num } from "./format";
+import { bytes, daysAgo, msg, num } from "./format";
 import { t } from "./i18n";
 import { Marmot } from "./Marmot";
 import { Pantry } from "./Pantry";
@@ -45,7 +45,8 @@ export default function App() {
   const freedBytes = sleeping.reduce((s, r) => s + r.freedBytes, 0);
   const pantryBytes =
     (data?.caches ?? []).reduce((s, c) => s + c.sizeBytes, 0) +
-    (data?.dockerPantry ?? []).reduce((s, d) => s + d.reclaimableBytes, 0);
+    (data?.dockerPantry ?? []).reduce((s, d) => s + d.reclaimableBytes, 0) +
+    (data?.toolchains ?? []).reduce((s, x) => s + x.sizeBytes, 0);
 
   async function runScan() {
     setScanning(0);
@@ -53,7 +54,7 @@ export default function App() {
     try {
       setData(await scan(root, setScanning));
     } catch (e) {
-      setError(String(e));
+      setError(msg(e));
     } finally {
       setScanning(null);
     }
@@ -70,7 +71,7 @@ export default function App() {
         sleeping: [rec, ...d.sleeping.filter((r) => r.project !== rec.project)],
       });
     } catch (e) {
-      setError(`${p.name}: ${e}`);
+      setError(`${p.name}: ${msg(e)}`);
     } finally {
       setBusy(null);
     }
@@ -88,7 +89,7 @@ export default function App() {
       setLog((l) => l && { ...l, done: true });
       setData((d) => d && { ...d, sleeping: d.sleeping.filter((x) => x.project !== r.project) });
     } catch (e) {
-      setLog((l) => l && { ...l, error: String(e) });
+      setLog((l) => l && { ...l, error: msg(e) });
     } finally {
       setBusy(null);
     }
@@ -105,7 +106,16 @@ export default function App() {
       await emptyDocker(id);
       setData((d) => d && { ...d, dockerPantry: d.dockerPantry.filter((x) => x.id !== id) });
     } catch (e) {
-      setError(String(e));
+      setError(msg(e));
+    }
+  }
+
+  async function clearToolchain(id: string) {
+    try {
+      await removeToolchain(id, permanent);
+      setData((d) => d && { ...d, toolchains: d.toolchains.filter((x) => x.id !== id) });
+    } catch (e) {
+      setError(msg(e));
     }
   }
 
@@ -195,7 +205,7 @@ export default function App() {
         ) : tab === "asleep" ? (
           <Burrow sleeping={[...sleeping].sort((a, b) => b.freedBytes - a.freedBytes)} waking={busy} disabled={busy != null} onWake={doWake} />
         ) : (
-          <Pantry caches={data.caches} docker={data.dockerPantry} onEmpty={clearCache} onEmptyDocker={clearDocker} />
+          <Pantry caches={data.caches} docker={data.dockerPantry} toolchains={data.toolchains} onEmpty={clearCache} onEmptyDocker={clearDocker} onRemoveToolchain={clearToolchain} />
         )}
       </main>
 

@@ -1,93 +1,30 @@
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+/** What the UI calls. In Tauri, the TypeScript engine (src/core) runs here, in the web view. */
+import type { CleanOutcome } from "./core/clean";
+import { Engine, type Overview, type ProjectView } from "./core/engine";
+import type { SleepRecord } from "./core/sleep";
 import { mockOverview } from "./mock";
+import { tauriSys } from "./tauri-sys";
 
-export type Safety = "safe" | "caution";
-
-/** A Leftover: a folder a dev tool left behind (node_modules, target, a cache…). */
-export interface Finding {
-  path: string;
-  kind: "project" | "cache";
-  ruleId: string;
-  ruleName: string;
-  ecosystem: string;
-  safety: Safety;
-  hint: string;
-  project: string;
-  sizeBytes: number;
-  lastModified: number | null;
-}
-
-export interface WakeCommand {
-  cwd: string;
-  run: string;
-}
-
-export interface DockerFootprint {
-  composeProject: string;
-  dir: string;
-  images: { id: string; name: string; sizeBytes: number }[];
-  totalBytes: number;
-}
-
-export interface Project {
-  root: string;
-  name: string;
-  isGit: boolean;
-  /** For a git worktree, the repository it belongs to. */
-  worktreeOf: string | null;
-  lastActivity: number | null;
-  ecosystems: string[];
-  findings: Finding[];
-  docker: DockerFootprint | null;
-  totalBytes: number;
-  wake: WakeCommand[];
-}
-
-export interface SleptItem {
-  kind: string;
-  label: string;
-  sizeBytes: number;
-}
-
-export interface SleepRecord {
-  project: string;
-  name: string;
-  ecosystems: string[];
-  sleptAt: number;
-  freedBytes: number;
-  removed: string[];
-  wake: WakeCommand[];
-  items: SleptItem[];
-}
-
-export interface DockerPantryItem {
-  id: "build-cache" | "unused-images";
-  reclaimableBytes: number;
-}
-
-export interface Overview {
-  root: string;
-  awake: Project[];
-  sleeping: SleepRecord[];
-  caches: Finding[];
-  dockerPantry: DockerPantryItem[];
-  dirsVisited: number;
-}
-
-export interface CleanOutcome {
-  path: string;
-  ok: boolean;
-  error: string | null;
-}
+export type { CleanOutcome } from "./core/clean";
+export type { DockerFootprint, DockerPantryItem } from "./core/docker";
+export type { Overview } from "./core/engine";
+export type { Safety } from "./core/rules";
+export type { Finding } from "./core/scan";
+export type { SleepRecord, SleptItem, WakeCommand } from "./core/sleep";
+export type { ToolchainItem } from "./core/toolchains";
+/** A project as the UI shows it: with its wake commands. */
+export type Project = ProjectView;
 
 /** False when the UI runs in a plain browser (`pnpm dev`): we then use fake data. */
 export const inTauri = "__TAURI_INTERNALS__" in window;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+let engine: Promise<Engine> | null = null;
+const getEngine = () => (engine ??= tauriSys().then((sys) => new Engine(sys)));
+
 export async function defaultRoot(): Promise<string> {
   if (!inTauri) return "/Users/demo/dev";
-  return (await invoke<string | null>("default_root")) ?? "/";
+  return (await getEngine()).sys.home;
 }
 
 export async function pickFolder(): Promise<string | null> {
@@ -102,12 +39,7 @@ export async function scan(root: string, onProgress: (dirs: number) => void): Pr
     await wait(500);
     return mockOverview(root);
   }
-  const unlisten = await listen<number>("scan-progress", (e) => onProgress(e.payload));
-  try {
-    return await invoke<Overview>("scan", { root });
-  } finally {
-    unlisten();
-  }
+  return (await getEngine()).overview(root, onProgress);
 }
 
 export async function sleepProject(p: Project, permanent: boolean): Promise<SleepRecord> {
@@ -127,7 +59,7 @@ export async function sleepProject(p: Project, permanent: boolean): Promise<Slee
       ],
     };
   }
-  return invoke<SleepRecord>("sleep_project", { root: p.root, permanent });
+  return (await getEngine()).sleepProject(p.root, permanent);
 }
 
 export async function wakeProject(root: string, onLine: (line: string) => void): Promise<void> {
@@ -138,25 +70,22 @@ export async function wakeProject(root: string, onLine: (line: string) => void):
     }
     return;
   }
-  const unlisten = await listen<string>("wake-log", (e) => onLine(e.payload));
-  try {
-    await invoke("wake_project", { root });
-  } finally {
-    unlisten();
-  }
+  return (await getEngine()).wakeProject(root, onLine);
 }
 
 export async function cleanCaches(paths: string[], permanent: boolean): Promise<CleanOutcome[]> {
   if (!inTauri) return paths.map((path) => ({ path, ok: true, error: null }));
-  return invoke<CleanOutcome[]>("clean_caches", { paths, permanent });
+  return (await getEngine()).cleanCaches(paths, permanent);
 }
 
 export async function emptyDocker(id: string): Promise<void> {
-  if (!inTauri) {
-    await wait(400);
-    return;
-  }
-  await invoke("empty_docker", { id });
+  if (!inTauri) return void (await wait(400));
+  return (await getEngine()).emptyDocker(id);
+}
+
+export async function removeToolchain(id: string, permanent: boolean): Promise<void> {
+  if (!inTauri) return void (await wait(400));
+  return (await getEngine()).removeToolchain(id, permanent);
 }
 
 export async function reveal(path: string) {

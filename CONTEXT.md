@@ -12,5 +12,5 @@
 | **Wake command** | A command and the folder to run it in (`pnpm install` at the monorepo root), picked from the lockfiles present |
 | **Meadow** | The grid of awake Projects |
 | **Burrow** | The sleeping Projects, stored in `burrow.toml` in the app's data folder. Never inside a Project |
-| **Pantry** | Shared caches tied to no Project (`~/Library/Developer/Xcode/DerivedData`). You empty them, you don't put them to sleep |
+| **Pantry** | What belongs to no Project: shared caches (`~/Library/Developer/Xcode/DerivedData`), Docker build cache and unused images, Node versions no project asks for, unavailable iOS simulators. You empty them, you don't put them to sleep |
 | **Safety** | `safe` (regenerable) or `caution` (check first) |
