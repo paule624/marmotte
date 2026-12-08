@@ -53,7 +53,7 @@ code { font-family: ui-monospace, "SF Mono", monospace; font-size: 11.5px; backg
 
 .meadow { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
 .card { min-width: 0; overflow: hidden; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 0 #0000000a, 0 6px 18px -12px #5a3b2640; transition: transform 0.4s, opacity 0.4s; }
-.card.ready { background: linear-gradient(#fffdf8, #f4efff); border-color: #ddd6f0; }
+.card.ready { background: linear-gradient(#fffdf8, #f6efe2); border-color: #e3d6bd; }
 .card.leaving { transform: translateY(40px) scale(0.92); opacity: 0.3; }
 .card header { display: flex; align-items: center; gap: 10px; }
 .card-title { min-width: 0; }
@@ -69,7 +69,7 @@ code { font-family: ui-monospace, "SF Mono", monospace; font-size: 11.5px; backg
 .meta code { margin: 0; }
 .card footer .sleep { width: 100%; padding: 9px 14px; }
 .parts .count, .parts .more { color: #a79d8d; }
-.sleepy-text { color: #6b5fa5; font-weight: 600; }
+.sleepy-text { color: var(--night); font-weight: 600; }
 .marmot.drowsy { transform: rotate(-6deg); }
 
 .grass { height: 26px; background: radial-gradient(circle at 10px -4px, transparent 12px, var(--grass) 13px) 0 0 / 20px 26px repeat-x; background-color: var(--sky-bottom); }
