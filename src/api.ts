@@ -2,7 +2,8 @@
 import type { CleanOutcome } from "./core/clean";
 import { Engine, type Overview, type ProjectView } from "./core/engine";
 import type { SleepRecord } from "./core/sleep";
-import { mockOverview } from "./mock";
+import type { DuplicateReport } from "./core/duplicates";
+import { mockDuplicates, mockOverview } from "./mock";
 import { tauriSys } from "./tauri-sys";
 
 export type { CleanOutcome } from "./core/clean";
@@ -12,6 +13,7 @@ export type { Safety } from "./core/rules";
 export type { Finding } from "./core/scan";
 export type { SleepRecord, SleptItem, WakeCommand } from "./core/sleep";
 export type { ToolchainItem } from "./core/toolchains";
+export type { DuplicateGroup, DuplicateReport } from "./core/duplicates";
 /** A project as the UI shows it: with its wake commands. */
 export type Project = ProjectView;
 
@@ -86,6 +88,22 @@ export async function emptyDocker(id: string): Promise<void> {
 export async function removeToolchain(id: string, permanent: boolean): Promise<void> {
   if (!inTauri) return void (await wait(400));
   return (await getEngine()).removeToolchain(id, permanent);
+}
+
+export async function findDuplicates(root: string, onProgress: (files: number) => void): Promise<DuplicateReport> {
+  if (!inTauri) {
+    for (const n of [1200, 5400, 9800]) {
+      await wait(250);
+      onProgress(n);
+    }
+    return mockDuplicates(root);
+  }
+  return (await getEngine()).findDuplicates(root, onProgress);
+}
+
+export async function removeDuplicate(keep: string, copy: string, permanent: boolean): Promise<void> {
+  if (!inTauri) return void (await wait(200));
+  return (await getEngine()).removeDuplicate(keep, copy, permanent);
 }
 
 export async function reveal(path: string) {

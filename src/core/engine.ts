@@ -1,5 +1,6 @@
 /** What the app asks the engine for. One object per running app, around one `Sys`. */
 import { clean, type CleanOutcome } from "./clean";
+import { findDuplicates, removeDuplicate, type DuplicateReport } from "./duplicates";
 import { dockerPantry, emptyDockerPantry, type DockerPantryItem } from "./docker";
 import { attachDocker, groupProjects, type Project } from "./projects";
 import { scanCaches, scanProjects, type Finding } from "./scan";
@@ -86,6 +87,14 @@ export class Engine {
 
   emptyDocker(id: string): Promise<void> {
     return emptyDockerPantry(this.sys, id);
+  }
+
+  findDuplicates(root: string, onProgress: (files: number) => void = () => {}): Promise<DuplicateReport> {
+    return findDuplicates(this.sys, root, undefined, onProgress);
+  }
+
+  removeDuplicate(keep: string, copy: string, permanent: boolean): Promise<void> {
+    return removeDuplicate(this.sys, keep, copy, permanent);
   }
 
   removeToolchain(id: string, permanent: boolean): Promise<void> {

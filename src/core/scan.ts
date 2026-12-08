@@ -2,6 +2,7 @@ import {
   builtinRules, cachesForOs, dirMatcher, matchProjectDir, needsInnerLook,
   type ProjectRule, type Rules, type Safety,
 } from "./rules";
+import { skipWhileWalking } from "./protected";
 import { path, type Sys } from "./sys";
 
 /** One Leftover: a folder that can be removed and regenerated. */
@@ -75,7 +76,7 @@ export async function scanProjects(
       const entryNames = entries.map((e) => e.name);
       for (const e of entries) {
         if (e.kind === "file" && NODE_VERSION_FILES.includes(e.name)) nodeVersionFiles.push(path.join(dir, e.name));
-        if (e.kind !== "dir" || skip.has(e.name)) continue;
+        if (e.kind !== "dir" || skip.has(e.name) || skipWhileWalking(sys, dir, e.name)) continue;
         const child = path.join(dir, e.name);
         if (isCandidate(e.name)) candidates.push({ dir: child, parentEntries: entryNames });
         else next.push(child);

@@ -1,4 +1,4 @@
-import type { Finding, Overview, Project } from "./api";
+import type { DuplicateReport, Finding, Overview, Project } from "./api";
 
 /** Fake data used when the UI runs outside Tauri, so the front can be worked on in a browser. */
 export function mockOverview(root: string): Overview {
@@ -116,4 +116,21 @@ export function mockOverview(root: string): Overview {
     ],
     dirsVisited: 48_213,
   };
+}
+
+export function mockDuplicates(root: string): DuplicateReport {
+  const now = Math.floor(Date.now() / 1000);
+  const day = 86_400;
+  const home = "/Users/demo";
+  const group = (size: number, paths: string[]) => {
+    const files = paths.map((p, i) => ({ path: `${home}/${p}`, mtime: now - (400 - i * 90) * day }));
+    return { sizeBytes: size, hash: paths[0], keep: files[0], copies: files.slice(1), wastedBytes: size * (files.length - 1) };
+  };
+  const groups = [
+    group(4_200_000_000, ["Movies/Mariage/rush-A001.mov", "Desktop/export/rush-A001.mov"]),
+    group(1_300_000_000, ["Downloads/Xcode_16.dmg", "Downloads/Xcode_16 (1).dmg", "Downloads/Xcode_16 (2).dmg"]),
+    group(812_000_000, ["Movies/Vlog/final.mp4", "Documents/final copie.mp4"]),
+    group(24_000_000, ["Pictures/2023/IMG_2210.HEIC", "Downloads/IMG_2210.HEIC"]),
+  ];
+  return { root, groups, wastedBytes: groups.reduce((s, g) => s + g.wastedBytes, 0), filesSeen: 9800 };
 }

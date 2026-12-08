@@ -1,4 +1,5 @@
 import { builtinRules, cachesForOs, matchProjectDir, type Rules } from "./rules";
+import { isProtected } from "./protected";
 import { path, type Sys } from "./sys";
 
 export interface CleanOutcome {
@@ -36,6 +37,7 @@ async function check(sys: Sys, rules: Rules, p: string): Promise<void> {
   if (!st) throw new Error("not found");
   if (st.kind !== "dir") throw new Error("not a folder (or a symlink)");
   if (cachesForOs(rules, sys).some(({ paths }) => paths.includes(p))) return;
+  if (isProtected(sys, p)) throw new Error("inside a tool's install folder (~/.nvm, ~/.cargo…): never touched");
   const [parentEntries, own] = await sys.list([path.parent(p), p]);
   const rule = matchProjectDir(rules, p, parentEntries?.map((e) => e.name) ?? [], () => own?.map((e) => e.name) ?? null);
   if (!rule) throw new Error("no recipe recognises this folder");

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  cleanCaches, defaultRoot, emptyDocker, removeToolchain, inTauri, pickFolder, reveal, scan, sleepProject, wakeProject,
-  type Overview, type Project, type SleepRecord,
+  cleanCaches, defaultRoot, emptyDocker, findDuplicates, removeDuplicate, removeToolchain, inTauri, pickFolder, reveal, scan, sleepProject, wakeProject,
+  type DuplicateGroup, type DuplicateReport, type Overview, type Project, type SleepRecord,
 } from "./api";
 import { Burrow } from "./Burrow";
+import { Duplicates } from "./Duplicates";
 import { bytes, daysAgo, msg, num } from "./format";
 import { t } from "./i18n";
 import { Marmot } from "./Marmot";
@@ -12,7 +13,7 @@ import { ProjectCard } from "./ProjectCard";
 import "./App.css";
 
 const thresholds = [30, 90, 180];
-type Tab = "awake" | "asleep" | "pantry";
+type Tab = "awake" | "asleep" | "pantry" | "dups";
 type Log = { root: string; name: string; lines: string[]; error?: string; done?: boolean };
 
 export default function App() {
@@ -31,6 +32,9 @@ export default function App() {
   const line = useRef<Promise<void>>(Promise.resolve());
   const [log, setLog] = useState<Log | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [dups, setDups] = useState<DuplicateReport | null>(null);
+  const [dupSearch, setDupSearch] = useState<number | null>(null);
+  const [removing, setRemoving] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     defaultRoot().then(setRoot);
@@ -145,10 +149,43 @@ export default function App() {
     }
   }
 
+  async function searchDups() {
+    setDupSearch(0);
+    setError(null);
+    try {
+      setDups(await findDuplicates(root, setDupSearch));
+    } catch (e) {
+      setError(msg(e));
+    } finally {
+      setDupSearch(null);
+    }
+  }
+
+  async function trashCopies(g: DuplicateGroup, copies: string[]) {
+    setRemoving((s) => new Set([...s, ...copies]));
+    for (const copy of copies) {
+      try {
+        await removeDuplicate(g.keep.path, copy, permanent);
+        setDups((d) => {
+          if (!d) return d;
+          const groups = d.groups
+            .map((x) => (x.keep.path !== g.keep.path ? x : { ...x, copies: x.copies.filter((c) => c.path !== copy), wastedBytes: x.wastedBytes - x.sizeBytes }))
+            .filter((x) => x.copies.length > 0);
+          return { ...d, groups, wastedBytes: groups.reduce((s, x) => s + x.wastedBytes, 0) };
+        });
+      } catch (e) {
+        setError(`${copy}: ${msg(e)}`);
+      } finally {
+        setRemoving((s) => { const n = new Set(s); n.delete(copy); return n; });
+      }
+    }
+  }
+
   const tabs: { id: Tab; label: string; badge: string }[] = [
     { id: "awake", label: t().tabAwake, badge: `${projects.length}` },
     { id: "asleep", label: t().tabAsleep, badge: sleeping.length ? `${sleeping.length} · ${bytes(freedBytes)}` : "0" },
     { id: "pantry", label: t().tabPantry, badge: bytes(pantryBytes) },
+    { id: "dups", label: t().tabDups, badge: dups ? bytes(dups.wastedBytes) : "" },
   ];
 
   return (
@@ -162,7 +199,7 @@ export default function App() {
           <nav className="tabs">
             {tabs.map((x) => (
               <button key={x.id} className={tab === x.id ? "on" : ""} onClick={() => setTab(x.id)}>
-                {x.label} <span className="badge">{x.badge}</span>
+                {x.label} {x.badge && <span className="badge">{x.badge}</span>}
               </button>
             ))}
           </nav>
@@ -230,6 +267,9 @@ export default function App() {
           </>
         ) : tab === "asleep" ? (
           <Burrow sleeping={[...sleeping].sort((a, b) => b.freedBytes - a.freedBytes)} waking={busy} queued={queued} onWake={doWake} onCancel={cancel} />
+        ) : tab === "dups" ? (
+          <Duplicates root={root} report={dups} searching={dupSearch} removing={removing}
+            onSearch={searchDups} onRemove={trashCopies} onReveal={reveal} />
         ) : (
           <Pantry caches={data.caches} docker={data.dockerPantry} toolchains={data.toolchains} onEmpty={clearCache} onEmptyDocker={clearDocker} onRemoveToolchain={clearToolchain} />
         )}

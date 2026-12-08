@@ -89,3 +89,26 @@ test("creative projects: Final Cut Pro library, Lightroom catalog, Premiere prev
   const projects = await groupProjects(sys, report.findings, root);
   expect(projects.map((p) => p.name).sort()).toEqual(["Edit", "Mariage", "Photos"]);
 });
+
+test("tool installs are never Leftovers: ~/.nvm global packages, hidden home folders", async () => {
+  const { sys } = sandbox();
+  const home = sys.home;
+  // nvm is a git clone, and npm's own dependencies look like a project's node_modules.
+  mkdirSync(join(home, ".nvm/.git"), { recursive: true });
+  touch(join(home, ".nvm/versions/node/v22.12.0/lib/node_modules/npm/package.json"), 10);
+  touch(join(home, ".nvm/versions/node/v22.12.0/lib/node_modules/npm/node_modules/x/i.js"), 10_000);
+  touch(join(home, ".somecli/pkg/package.json"), 10);
+  touch(join(home, ".somecli/pkg/node_modules/x.js"), 10_000);
+  // A global install outside the home folder (Homebrew prefix).
+  touch(join(home, "brew/lib/node_modules/pnpm/package.json"), 10);
+  touch(join(home, "brew/lib/node_modules/pnpm/node_modules/y.js"), 10_000);
+  touch(join(home, "dev/app/package.json"), 10);
+  touch(join(home, "dev/app/node_modules/z.js"), 10_000);
+
+  const report = await scanProjects(sys, home);
+  expect(report.findings.map((f) => f.path)).toEqual([join(home, "dev/app/node_modules")]);
+
+  const out = await clean(sys, [join(home, ".nvm/versions/node/v22.12.0/lib/node_modules/npm/node_modules")], true);
+  expect(out[0].error).toMatch(/never touched/);
+  expect(existsSync(join(home, ".nvm/versions/node/v22.12.0/lib/node_modules/npm/node_modules/x/i.js"))).toBe(true);
+});

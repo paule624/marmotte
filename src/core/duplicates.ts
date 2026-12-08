@@ -4,6 +4,7 @@
  * the oldest file is kept; the others are offered to the Trash.
  */
 import { builtinRules, dirMatcher, type Rules } from "./rules";
+import { skipWhileWalking } from "./protected";
 import { defaultScanOptions } from "./scan";
 import { path, type Sys } from "./sys";
 
@@ -79,7 +80,7 @@ export async function findDuplicates(
         const p = path.join(dir, e.name);
         if (e.kind === "dir") {
           // Hidden folders, Leftovers (they go to sleep, not to the duplicate finder) and app packages.
-          if (e.name.startsWith(".") || skip.has(e.name) || isLeftover(e.name) || PACKAGE.test(e.name)) continue;
+          if (e.name.startsWith(".") || skip.has(e.name) || skipWhileWalking(sys, dir, e.name) || isLeftover(e.name) || PACKAGE.test(e.name)) continue;
           next.push(p);
         } else if (e.kind === "file") {
           seen++;
