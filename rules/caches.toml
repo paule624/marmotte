@@ -1,0 +1,154 @@
+# Caches globaux, à des emplacements connus. Voir rules/README.md.
+
+[[cache]]
+id = "xcode-derived-data"
+name = "Xcode DerivedData"
+ecosystem = "Apple"
+paths = ["~/Library/Developer/Xcode/DerivedData"]
+os = ["macos"]
+safety = "safe"
+regenerate = "Rebuild dans Xcode"
+
+[[cache]]
+id = "xcode-archives"
+name = "Xcode Archives"
+ecosystem = "Apple"
+paths = ["~/Library/Developer/Xcode/Archives"]
+os = ["macos"]
+safety = "caution"
+regenerate = "Impossible : archives des builds publiés (dSYM)"
+
+[[cache]]
+id = "ios-device-support"
+name = "iOS DeviceSupport"
+ecosystem = "Apple"
+paths = ["~/Library/Developer/Xcode/iOS DeviceSupport"]
+os = ["macos"]
+safety = "safe"
+regenerate = "Retéléchargé au prochain branchement d'un iPhone"
+
+[[cache]]
+id = "core-simulator-caches"
+name = "Simulateurs iOS (caches)"
+ecosystem = "Apple"
+paths = ["~/Library/Developer/CoreSimulator/Caches"]
+os = ["macos"]
+safety = "safe"
+regenerate = "Automatique"
+
+[[cache]]
+id = "npm-cache"
+name = "Cache npm"
+ecosystem = "JavaScript"
+paths = ["~/.npm/_cacache"]
+os = ["macos", "linux"]
+safety = "safe"
+regenerate = "npm install"
+
+[[cache]]
+id = "pnpm-store"
+name = "Store pnpm"
+ecosystem = "JavaScript"
+paths = ["~/Library/pnpm/store", "~/.local/share/pnpm/store"]
+os = ["macos", "linux"]
+safety = "safe"
+regenerate = "pnpm install (préférer « pnpm store prune »)"
+
+[[cache]]
+id = "yarn-cache"
+name = "Cache Yarn"
+ecosystem = "JavaScript"
+paths = ["~/Library/Caches/Yarn", "~/.cache/yarn"]
+os = ["macos", "linux"]
+safety = "safe"
+regenerate = "yarn install"
+
+[[cache]]
+id = "bun-cache"
+name = "Cache Bun"
+ecosystem = "JavaScript"
+paths = ["~/.bun/install/cache"]
+os = ["macos", "linux"]
+safety = "safe"
+regenerate = "bun install"
+
+[[cache]]
+id = "cargo-registry"
+name = "Cargo (registry)"
+ecosystem = "Rust"
+paths = ["~/.cargo/registry"]
+os = ["macos", "linux"]
+safety = "safe"
+regenerate = "cargo fetch"
+
+[[cache]]
+id = "gradle-caches"
+name = "Gradle (caches globaux)"
+ecosystem = "JVM / Android"
+paths = ["~/.gradle/caches"]
+os = ["macos", "linux"]
+safety = "safe"
+regenerate = "./gradlew build"
+
+[[cache]]
+id = "maven-repository"
+name = "Maven (~/.m2)"
+ecosystem = "JVM / Android"
+paths = ["~/.m2/repository"]
+os = ["macos", "linux"]
+safety = "safe"
+regenerate = "mvn package"
+
+[[cache]]
+id = "pip-cache"
+name = "Cache pip"
+ecosystem = "Python"
+paths = ["~/Library/Caches/pip", "~/.cache/pip"]
+os = ["macos", "linux"]
+safety = "safe"
+regenerate = "pip install"
+
+[[cache]]
+id = "uv-cache"
+name = "Cache uv"
+ecosystem = "Python"
+paths = ["~/.cache/uv"]
+os = ["macos", "linux"]
+safety = "safe"
+regenerate = "uv sync"
+
+[[cache]]
+id = "go-build-cache"
+name = "Cache de build Go"
+ecosystem = "Go"
+paths = ["~/Library/Caches/go-build", "~/.cache/go-build"]
+os = ["macos", "linux"]
+safety = "safe"
+regenerate = "go build"
+
+[[cache]]
+id = "homebrew-cache"
+name = "Cache Homebrew"
+ecosystem = "Système"
+paths = ["~/Library/Caches/Homebrew"]
+os = ["macos"]
+safety = "safe"
+regenerate = "brew install"
+
+[[cache]]
+id = "android-avd"
+name = "Émulateurs Android (AVD)"
+ecosystem = "JVM / Android"
+paths = ["~/.android/avd"]
+os = ["macos", "linux"]
+safety = "caution"
+regenerate = "Recréer l'émulateur dans Android Studio"
+
+[[cache]]
+id = "flutter-pub-cache"
+name = "Cache pub (Dart/Flutter)"
+ecosystem = "Flutter / Dart"
+paths = ["~/.pub-cache"]
+os = ["macos", "linux"]
+safety = "safe"
+regenerate = "dart pub get"

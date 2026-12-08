@@ -1,0 +1,261 @@
+# Dépouilles trouvées dans les projets. Voir rules/README.md.
+
+# --- JavaScript / TypeScript ---
+[[project]]
+id = "node_modules"
+name = "node_modules"
+ecosystem = "JavaScript"
+dir = "node_modules"
+markers = ["package.json"]
+safety = "safe"
+regenerate = "npm install / pnpm install / yarn"
+
+[[project]]
+id = "next"
+name = "Next.js (.next)"
+ecosystem = "JavaScript"
+dir = ".next"
+markers = ["package.json"]
+safety = "safe"
+regenerate = "next build"
+
+[[project]]
+id = "nuxt"
+name = "Nuxt (.nuxt, .output)"
+ecosystem = "JavaScript"
+dir = ".nuxt"
+markers = ["package.json"]
+safety = "safe"
+regenerate = "nuxt build"
+
+[[project]]
+id = "svelte-kit"
+name = "SvelteKit (.svelte-kit)"
+ecosystem = "JavaScript"
+dir = ".svelte-kit"
+markers = ["package.json"]
+safety = "safe"
+regenerate = "vite build"
+
+[[project]]
+id = "turbo"
+name = "Turborepo (.turbo)"
+ecosystem = "JavaScript"
+dir = ".turbo"
+markers = ["package.json", "turbo.json"]
+safety = "safe"
+regenerate = "turbo run build"
+
+[[project]]
+id = "parcel-cache"
+name = "Parcel (.parcel-cache)"
+ecosystem = "JavaScript"
+dir = ".parcel-cache"
+markers = ["package.json"]
+safety = "safe"
+regenerate = "parcel build"
+
+[[project]]
+id = "expo"
+name = "Expo (.expo)"
+ecosystem = "JavaScript"
+dir = ".expo"
+markers = ["package.json", "app.json"]
+safety = "safe"
+regenerate = "expo start"
+
+# --- Rust ---
+[[project]]
+id = "cargo-target"
+name = "Cargo (target)"
+ecosystem = "Rust"
+dir = "target"
+markers = ["Cargo.toml"]
+safety = "safe"
+regenerate = "cargo build"
+
+# --- Python ---
+[[project]]
+id = "python-venv"
+name = "Environnement virtuel Python"
+ecosystem = "Python"
+dir = ".venv"
+inner_markers = ["pyvenv.cfg"]
+safety = "safe"
+regenerate = "python -m venv .venv && pip install -r requirements.txt"
+
+[[project]]
+id = "python-venv-plain"
+name = "Environnement virtuel Python (venv)"
+ecosystem = "Python"
+dir = "venv"
+inner_markers = ["pyvenv.cfg"]
+safety = "safe"
+regenerate = "python -m venv venv && pip install -r requirements.txt"
+
+[[project]]
+id = "pycache"
+name = "__pycache__"
+ecosystem = "Python"
+dir = "__pycache__"
+safety = "safe"
+regenerate = "Automatique au prochain lancement"
+
+[[project]]
+id = "pytest-cache"
+name = "Pytest / mypy / ruff caches"
+ecosystem = "Python"
+dir = ".pytest_cache"
+safety = "safe"
+regenerate = "Automatique"
+
+[[project]]
+id = "tox"
+name = "tox (.tox)"
+ecosystem = "Python"
+dir = ".tox"
+markers = ["tox.ini", "pyproject.toml", "setup.py"]
+safety = "safe"
+regenerate = "tox"
+
+# --- JVM / Android ---
+[[project]]
+id = "gradle-build"
+name = "Gradle (build)"
+ecosystem = "JVM / Android"
+dir = "build"
+markers = ["build.gradle", "build.gradle.kts"]
+safety = "safe"
+regenerate = "./gradlew build"
+
+[[project]]
+id = "gradle-project-cache"
+name = "Gradle (.gradle)"
+ecosystem = "JVM / Android"
+dir = ".gradle"
+markers = ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"]
+safety = "safe"
+regenerate = "./gradlew build"
+
+[[project]]
+id = "maven-target"
+name = "Maven (target)"
+ecosystem = "JVM / Android"
+dir = "target"
+markers = ["pom.xml"]
+safety = "safe"
+regenerate = "mvn package"
+
+# --- Apple ---
+[[project]]
+id = "cocoapods"
+name = "CocoaPods (Pods)"
+ecosystem = "Apple"
+dir = "Pods"
+markers = ["Podfile"]
+safety = "safe"
+regenerate = "pod install"
+
+# --- Flutter / Dart ---
+[[project]]
+id = "dart-tool"
+name = "Dart (.dart_tool)"
+ecosystem = "Flutter / Dart"
+dir = ".dart_tool"
+markers = ["pubspec.yaml"]
+safety = "safe"
+regenerate = "dart pub get"
+
+[[project]]
+id = "flutter-build"
+name = "Flutter (build)"
+ecosystem = "Flutter / Dart"
+dir = "build"
+markers = ["pubspec.yaml"]
+safety = "safe"
+regenerate = "flutter build"
+
+# --- .NET ---
+[[project]]
+id = "dotnet-bin"
+name = ".NET (bin)"
+ecosystem = ".NET"
+dir = "bin"
+markers = ["*.csproj", "*.fsproj"]
+safety = "safe"
+regenerate = "dotnet build"
+
+[[project]]
+id = "dotnet-obj"
+name = ".NET (obj)"
+ecosystem = ".NET"
+dir = "obj"
+markers = ["*.csproj", "*.fsproj"]
+safety = "safe"
+regenerate = "dotnet build"
+
+# --- PHP ---
+[[project]]
+id = "composer-vendor"
+name = "Composer (vendor)"
+ecosystem = "PHP"
+dir = "vendor"
+markers = ["composer.json"]
+safety = "caution"
+regenerate = "composer install (attention aux vendor commités)"
+
+# --- Elixir ---
+[[project]]
+id = "mix-build"
+name = "Mix (_build)"
+ecosystem = "Elixir"
+dir = "_build"
+markers = ["mix.exs"]
+safety = "safe"
+regenerate = "mix compile"
+
+[[project]]
+id = "mix-deps"
+name = "Mix (deps)"
+ecosystem = "Elixir"
+dir = "deps"
+markers = ["mix.exs"]
+safety = "safe"
+regenerate = "mix deps.get"
+
+# --- Haskell / Zig / Elm ---
+[[project]]
+id = "stack-work"
+name = "Stack (.stack-work)"
+ecosystem = "Haskell"
+dir = ".stack-work"
+markers = ["stack.yaml"]
+safety = "safe"
+regenerate = "stack build"
+
+[[project]]
+id = "zig-cache"
+name = "Zig (.zig-cache)"
+ecosystem = "Zig"
+dir = ".zig-cache"
+markers = ["build.zig"]
+safety = "safe"
+regenerate = "zig build"
+
+[[project]]
+id = "elm-stuff"
+name = "Elm (elm-stuff)"
+ecosystem = "Elm"
+dir = "elm-stuff"
+markers = ["elm.json"]
+safety = "safe"
+regenerate = "elm make"
+
+# --- Terraform ---
+[[project]]
+id = "terraform"
+name = "Terraform (.terraform)"
+ecosystem = "Terraform"
+dir = ".terraform"
+safety = "safe"
+regenerate = "terraform init"
