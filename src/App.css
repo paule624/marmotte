@@ -52,7 +52,7 @@ code { font-family: ui-monospace, "SF Mono", monospace; font-size: 11.5px; backg
 .sleep.big { padding: 12px 22px; font-size: 15px; }
 
 .meadow { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 0 #0000000a, 0 6px 18px -12px #5a3b2640; transition: transform 0.4s, opacity 0.4s; }
+.card { min-width: 0; overflow: hidden; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 0 #0000000a, 0 6px 18px -12px #5a3b2640; transition: transform 0.4s, opacity 0.4s; }
 .card.ready { background: linear-gradient(#fffdf8, #f4efff); border-color: #ddd6f0; }
 .card.leaving { transform: translateY(40px) scale(0.92); opacity: 0.3; }
 .card header { display: flex; align-items: center; gap: 10px; }
@@ -64,8 +64,11 @@ code { font-family: ui-monospace, "SF Mono", monospace; font-size: 11.5px; backg
 .eco i { width: 8px; height: 8px; border-radius: 3px; display: inline-block; }
 .parts { list-style: none; margin: 0; padding: 0; font-size: 12px; display: flex; flex-direction: column; gap: 2px; }
 .parts li { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); }
-.card footer { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; margin-top: auto; padding-top: 6px; border-top: 1px dashed var(--line); }
-.card footer > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.card footer { display: flex; flex-direction: column; gap: 12px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
+.meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.meta code { margin: 0; }
+.card footer .sleep { width: 100%; padding: 9px 14px; }
+.parts .count, .parts .more { color: #a79d8d; }
 .sleepy-text { color: #6b5fa5; font-weight: 600; }
 .marmot.drowsy { transform: rotate(-6deg); }
 
@@ -100,6 +103,4 @@ code { font-family: ui-monospace, "SF Mono", monospace; font-size: 11.5px; backg
 
 .earth footer { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 24px; color: #cdb99d; }
 .earth footer label { display: flex; gap: 6px; align-items: center; }
-.card footer { flex-wrap: wrap; }
-.card footer code, .sleep, .wake { white-space: nowrap; }
-.card footer .sleep { padding: 7px 14px; font-size: 13px; }
+.sleep, .wake { white-space: nowrap; }

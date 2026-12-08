@@ -2,7 +2,7 @@ const units = ["B", "KB", "MB", "GB", "TB"];
 
 export function bytes(n: number): string {
   let i = 0;
-  while (n >= 1024 && i < units.length - 1) {
+  while (n >= 1000 && i < units.length - 1) {
     n /= 1024;
     i++;
   }

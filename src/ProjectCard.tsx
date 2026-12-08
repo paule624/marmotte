@@ -15,6 +15,9 @@ interface Props {
 export function ProjectCard({ p, root, ready, busy, disabled, onSleep, onReveal }: Props) {
   const days = daysAgo(p.lastActivity) ?? 0;
   const mood: Mood = ready ? "drowsy" : "awake";
+  const parts = groupBy(p.findings.map((f) => ({ key: f.ruleName, bytes: f.sizeBytes })))
+    .map(({ key, count, bytes }) => ({ name: key, count, bytes }));
+  const wake = groupBy(p.wake.map((c) => ({ key: c.run, bytes: 0 }))).map(({ key, count }) => ({ run: key, count }));
   const rel = p.root.startsWith(root) ? p.root.slice(root.length).replace(/^\//, "") : p.root;
   return (
     <article className={`card ${ready ? "ready" : ""} ${busy ? "leaving" : ""}`}>
@@ -32,19 +35,24 @@ export function ProjectCard({ p, root, ready, busy, disabled, onSleep, onReveal 
         ))}
       </div>
       <ul className="parts">
-        {p.findings.map((f) => (
-          <li key={f.path} title={f.path}><span className="ellipsis">{f.ruleName}</span><span>{bytes(f.sizeBytes)}</span></li>
+        {parts.slice(0, 3).map((g) => (
+          <li key={g.name}>
+            <span className="ellipsis">{g.name}{g.count > 1 && <span className="count"> ×{g.count}</span>}</span>
+            <span>{bytes(g.bytes)}</span>
+          </li>
         ))}
+        {parts.length > 3 && <li className="more">+ {parts.length - 3} more</li>}
       </ul>
       <footer>
-        <div className="small">
-          <div className={ready ? "sleepy-text" : "muted"}>
-            {p.isGit ? "Last commit " : "Modified "}{ago(p.lastActivity)}
-            {days >= 365 && " 🕸️"}
-          </div>
-          <div className="muted">
-            Wake: {p.wake.length ? p.wake.map((c) => <code key={c.cwd + c.run}>{c.run}</code>) : "nothing to run"}
-          </div>
+        <div className="meta small">
+          <span className={ready ? "sleepy-text" : "muted"}>
+            {p.isGit ? "Last commit " : "Modified "}{ago(p.lastActivity)}{days >= 365 && " · cobwebs"}
+          </span>
+          <span className="muted ellipsis" title={p.wake.map((c) => `${c.run}  (${c.cwd})`).join("\n")}>
+            Wakes with {wake.length ? wake.map((w, i) => (
+              <span key={w.run}>{i > 0 && ", "}<code>{w.run}</code>{w.count > 1 && ` ×${w.count}`}</span>
+            )) : "nothing to run"}
+          </span>
         </div>
         <button className="sleep" disabled={disabled} onClick={() => onSleep(p)}>
           {busy ? "Tucking in…" : "Put to sleep"}
@@ -52,4 +60,16 @@ export function ProjectCard({ p, root, ready, busy, disabled, onSleep, onReveal 
       </footer>
     </article>
   );
+}
+
+/** Merge entries with the same key, biggest first. */
+function groupBy(items: { key: string; bytes: number }[]) {
+  const m = new Map<string, { key: string; count: number; bytes: number }>();
+  for (const it of items) {
+    const g = m.get(it.key) ?? { key: it.key, count: 0, bytes: 0 };
+    g.count++;
+    g.bytes += it.bytes;
+    m.set(it.key, g);
+  }
+  return [...m.values()].sort((a, b) => b.bytes - a.bytes);
 }

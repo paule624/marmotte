@@ -32,7 +32,17 @@ export function mockOverview(root: string): Overview {
     };
   };
 
+  const monorepo = project("old-monorepo", 400, "npm install", [
+    ["node_modules", "node_modules", "JavaScript", 310],
+    ["packages/api/node_modules", "node_modules", "JavaScript", 220],
+    ["packages/web/node_modules", "node_modules", "JavaScript", 260],
+    ["packages/web/.next", "Next.js (.next)", "JavaScript", 120],
+    ["packages/ui/.turbo", "Turborepo (.turbo)", "JavaScript", 1],
+    ["packages/ui/node_modules", "node_modules", "JavaScript", 90],
+  ]);
+  monorepo.wake = ["", "/packages/api", "/packages/web", "/packages/ui"].map((d) => ({ cwd: monorepo.root + d, run: "npm install" }));
   const awake = [
+    monorepo,
     project("seira", 410, "composer install", [["node_modules", "node_modules", "JavaScript", 520], ["vendor", "Composer (vendor)", "PHP", 140]]),
     project("ml-tp", 215, "uv sync", [[".venv", "Python virtualenv", "Python", 2900]]),
     project("supa-chess", 182, "pnpm install", [["node_modules", "node_modules", "JavaScript", 640], [".turbo", "Turborepo (.turbo)", "JavaScript", 90]]),
