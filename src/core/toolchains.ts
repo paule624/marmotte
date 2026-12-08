@@ -1,14 +1,15 @@
 /**
  * Toolchains nobody uses any more: Node versions installed by a version manager that no project
- * asks for, and iOS simulators whose runtime is gone.
+ * asks for, iOS simulators whose runtime is gone, simulator runtimes older than the newest one of
+ * their platform, and Android emulator images that no emulator uses.
  */
 import { path, type Sys } from "./sys";
 
 export interface ToolchainItem {
-  /** `node:<folder>` or `simulators:unavailable`. */
+  /** `node:<folder>`, `simulators:unavailable`, `runtime:<identifier>` or `android:<folder>`. */
   id: string;
-  kind: "node-version" | "unavailable-simulators";
-  /** "v16.20.2" or the number of simulators. */
+  kind: "node-version" | "unavailable-simulators" | "simulator-runtime" | "android-image";
+  /** "v16.20.2", the number of simulators, "iOS 17.5", "Android 34 · google_apis · arm64-v8a". */
   label: string;
   /** nvm, fnm, Volta, or Xcode. */
   manager: string;
@@ -122,8 +123,112 @@ export async function unavailableSimulators(sys: Sys): Promise<ToolchainItem[]> 
   return [{ id: "simulators:unavailable", kind: "unavailable-simulators", label: String(devices.length), manager: "Xcode", sizeBytes: size, count: devices.length }];
 }
 
+export interface SimRuntime {
+  identifier: string;
+  version: string;
+  platformIdentifier: string;
+  sizeBytes?: number;
+  deletable?: boolean;
+  kind?: string;
+}
+
+const PLATFORMS: Record<string, string> = {
+  "com.apple.platform.iphonesimulator": "iOS",
+  "com.apple.platform.watchsimulator": "watchOS",
+  "com.apple.platform.appletvsimulator": "tvOS",
+  "com.apple.platform.xrsimulator": "visionOS",
+};
+
+/**
+ * `xcrun simctl runtime list -j` → the runtimes that are not the newest of their platform and
+ * that simctl says it can delete. Runtimes bundled with Xcode itself are not deletable.
+ */
+export function oldSimulatorRuntimes(json: string): SimRuntime[] {
+  let all: SimRuntime[];
+  try {
+    all = Object.values(JSON.parse(json) as Record<string, SimRuntime>);
+  } catch {
+    return [];
+  }
+  const v = (r: SimRuntime) => parseVersion(r.version) ?? ([0, 0, 0] as Version);
+  const newest = new Map<string, SimRuntime>();
+  for (const r of all) {
+    const cur = newest.get(r.platformIdentifier);
+    if (!cur || cmp(v(r), v(cur)) > 0) newest.set(r.platformIdentifier, r);
+  }
+  return all.filter((r) => r.deletable !== false && newest.get(r.platformIdentifier) !== r);
+}
+
+export async function simulatorRuntimes(sys: Sys): Promise<ToolchainItem[]> {
+  if (sys.os !== "macos") return [];
+  const out = await sys.run("xcrun simctl runtime list -j");
+  if (!out.ok) return [];
+  return oldSimulatorRuntimes(out.output).map((r) => ({
+    id: `runtime:${r.identifier}`,
+    kind: "simulator-runtime" as const,
+    label: `${PLATFORMS[r.platformIdentifier] ?? r.platformIdentifier} ${r.version}`,
+    manager: "Xcode",
+    sizeBytes: r.sizeBytes ?? 0,
+    count: 1,
+  }));
+}
+
+/** Where the Android SDK usually lives. $ANDROID_HOME is asked to the login shell. */
+async function androidSdks(sys: Sys): Promise<string[]> {
+  const env = await sys.run('printf %s "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"');
+  const dirs = [env.ok ? env.output.trim() : "", path.join(sys.home, "Library/Android/sdk"), path.join(sys.home, "Android/Sdk")];
+  return [...new Set(dirs.filter(Boolean))];
+}
+
+/** `image.sysdir.1=system-images/android-34/google_apis/arm64-v8a/` → that relative folder. */
+export function avdImage(configIni: string): string | null {
+  const m = configIni.match(/^image\.sysdir\.1\s*=\s*(.+)$/m);
+  return m ? m[1].trim().replace(/\/+$/, "") : null;
+}
+
+/** Android system images (emulator disks, 1 to 4 GB each) that no emulator (AVD) uses. */
+export async function unusedAndroidImages(sys: Sys): Promise<ToolchainItem[]> {
+  // Images in use, from every emulator's config.ini.
+  const avdDir = path.join(sys.home, ".android/avd");
+  const [avds] = await sys.list([avdDir]);
+  const used = new Set<string>();
+  for (const a of (avds ?? []).filter((e) => e.kind === "dir" && e.name.endsWith(".avd"))) {
+    const img = avdImage((await sys.readText(path.join(avdDir, a.name, "config.ini"))) ?? "");
+    if (img) used.add(img);
+  }
+  const items: ToolchainItem[] = [];
+  for (const sdk of await androidSdks(sys)) {
+    // system-images/<api>/<tag>/<abi>
+    const base = path.join(sdk, "system-images");
+    let level = [base];
+    for (let depth = 0; depth < 3; depth++) {
+      const l = await sys.list(level);
+      level = level.flatMap((d, i) => (l[i] ?? []).filter((e) => e.kind === "dir").map((e) => path.join(d, e.name)));
+    }
+    const unused = level.filter((d) => !used.has(path.relative(sdk, d)));
+    const sizes = await sys.dirSize(unused);
+    unused.forEach((d, i) => {
+      const [api, tag, abi] = path.relative(base, d).split("/");
+      items.push({
+        id: `android:${d}`,
+        kind: "android-image",
+        label: `Android ${api.replace(/^android-/, "")} · ${tag} · ${abi}`,
+        manager: "Android SDK",
+        sizeBytes: sizes[i],
+        count: 1,
+      });
+    });
+  }
+  return items.filter((i) => i.sizeBytes > 0);
+}
+
 export async function toolchains(sys: Sys, specFiles: string[]): Promise<ToolchainItem[]> {
-  const all = [...(await unusedNodeVersions(sys, specFiles)), ...(await unavailableSimulators(sys))];
+  const all = [
+    ...(await unusedNodeVersions(sys, specFiles)),
+    ...(await unavailableSimulators(sys)),
+    ...(await simulatorRuntimes(sys)),
+    ...(await unusedAndroidImages(sys)),
+  ];
   return all.sort((a, b) => b.sizeBytes - a.sizeBytes);
 }
 
@@ -135,6 +240,18 @@ export async function removeToolchain(sys: Sys, id: string, permanent: boolean, 
   if (id === "simulators:unavailable") {
     const r = await sys.run("xcrun simctl delete unavailable");
     if (!r.ok) throw new Error("`xcrun simctl delete unavailable` failed");
+    return;
+  }
+  if (id.startsWith("runtime:")) {
+    const runtime = id.slice(8);
+    if (!(await simulatorRuntimes(sys)).some((r) => r.id === id)) throw new Error("this runtime is the newest of its platform, or gone");
+    const r = await sys.run(`xcrun simctl runtime delete '${runtime.replace(/'/g, "")}'`);
+    if (!r.ok) throw new Error("`xcrun simctl runtime delete` failed");
+    return;
+  }
+  if (id.startsWith("android:")) {
+    if (!(await unusedAndroidImages(sys)).some((i) => i.id === id)) throw new Error("this Android image is used by an emulator, or gone");
+    await sys.remove(id.slice(8), permanent);
     return;
   }
   const dir = id.startsWith("node:") ? id.slice(5) : "";

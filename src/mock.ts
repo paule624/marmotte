@@ -112,6 +112,8 @@ export function mockOverview(root: string): Overview {
     toolchains: [
       { id: "node:/Users/demo/.nvm/versions/node/v16.20.2", kind: "node-version", label: "v16.20.2", manager: "nvm", sizeBytes: 96 * mb, count: 1 },
       { id: "node:/Users/demo/.nvm/versions/node/v18.17.0", kind: "node-version", label: "v18.17.0", manager: "nvm", sizeBytes: 104 * mb, count: 1 },
+      { id: "runtime:A1", kind: "simulator-runtime", label: "iOS 17.5", manager: "Xcode", sizeBytes: 7_400 * mb, count: 1 },
+      { id: "android:/Users/demo/Library/Android/sdk/system-images/android-33/google_apis/arm64-v8a", kind: "android-image", label: "Android 33 · google_apis · arm64-v8a", manager: "Android SDK", sizeBytes: 2_900 * mb, count: 1 },
       { id: "simulators:unavailable", kind: "unavailable-simulators", label: "7", manager: "Xcode", sizeBytes: 6_300 * mb, count: 7 },
     ],
     dirsVisited: 48_213,

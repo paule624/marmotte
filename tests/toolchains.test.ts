@@ -1,7 +1,7 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { parseUnavailableSimulators, removeToolchain, unusedNodeVersions, versionsInUse } from "../src/core/toolchains";
+import { avdImage, oldSimulatorRuntimes, parseUnavailableSimulators, removeToolchain, unusedAndroidImages, unusedNodeVersions, versionsInUse } from "../src/core/toolchains";
 import { sandbox, touch } from "./helpers";
 
 test("versions in use: newest always, newest match for each spec", () => {
@@ -39,4 +39,32 @@ test("unavailable simulators are read from simctl", () => {
   });
   expect(parseUnavailableSimulators(json).map((d) => d.udid)).toEqual(["A"]);
   expect(parseUnavailableSimulators("not json")).toEqual([]);
+});
+
+test("old simulator runtimes: everything but the newest of each platform, if deletable", () => {
+  const json = JSON.stringify({
+    a: { identifier: "A", version: "17.5", platformIdentifier: "com.apple.platform.iphonesimulator", sizeBytes: 7e9, deletable: true },
+    b: { identifier: "B", version: "18.2", platformIdentifier: "com.apple.platform.iphonesimulator", sizeBytes: 8e9, deletable: true },
+    c: { identifier: "C", version: "16.4", platformIdentifier: "com.apple.platform.iphonesimulator", deletable: false },
+    d: { identifier: "D", version: "10.5", platformIdentifier: "com.apple.platform.watchsimulator", deletable: true },
+  });
+  expect(oldSimulatorRuntimes(json).map((r) => r.identifier)).toEqual(["A"]);
+});
+
+test("Android images that no emulator uses", async () => {
+  const { sys } = sandbox();
+  const sdk = join(sys.home, "Library/Android/sdk/system-images");
+  touch(join(sdk, "android-34/google_apis/arm64-v8a/system.img"), 30_000);
+  touch(join(sdk, "android-33/google_apis/arm64-v8a/system.img"), 20_000);
+  touch(join(sys.home, ".android/avd/Pixel_8.avd/config.ini"), 0);
+  writeFileSync(join(sys.home, ".android/avd/Pixel_8.avd/config.ini"), "hw.lcd.density=420\nimage.sysdir.1=system-images/android-34/google_apis/arm64-v8a/\n");
+  const quiet = { ...sys, run: async () => ({ ok: false, output: "" }) };
+
+  const items = await unusedAndroidImages(quiet);
+  expect(items.map((i) => i.label)).toEqual(["Android 33 · google_apis · arm64-v8a"]);
+  await expect(removeToolchain(quiet, `android:${join(sdk, "android-34/google_apis/arm64-v8a")}`, true, [])).rejects.toThrow(/used/);
+  await removeToolchain(quiet, items[0].id, true, []);
+  expect(existsSync(join(sdk, "android-33/google_apis/arm64-v8a"))).toBe(false);
+  expect(existsSync(join(sdk, "android-34/google_apis/arm64-v8a/system.img"))).toBe(true);
+  expect(avdImage("image.sysdir.1 = system-images/x/y/z/\n")).toBe("system-images/x/y/z");
 });

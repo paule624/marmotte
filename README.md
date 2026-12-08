@@ -17,7 +17,7 @@ Cleaners (`npkill`, `kondo`, DaisyDisk, CleanMyMac) answer "what takes up space?
 - **Docker too**: the images a project's compose file built go to sleep with it, and `docker compose build` brings them back.
 - **Not only code**: recipes for Final Cut Pro (render files, proxies), Premiere Pro (previews, media cache), Lightroom (previews) and DaVinci Resolve (render cache).
 - **Duplicates**: files stored twice or more, identical byte for byte (size, then a BLAKE3 hash). The oldest copy is kept, the others can go to the Trash.
-- **The Pantry** holds what belongs to no project: global caches, Docker build cache, Node versions no project asks for, iOS simulators whose runtime is gone.
+- **The Pantry** holds what belongs to no project: global caches, Docker build cache, Node versions no project asks for, iOS simulators whose runtime is gone, simulator runtimes older than the newest of their platform, Android emulator images no emulator uses.
 - **Waking up**, which no other tool does: Marmotte picks the right command from the lockfiles (`pnpm-lock.yaml` → `pnpm install`, `uv.lock` → `uv sync`…) and runs it in your login shell, with your PATH.
 
 ## Safety

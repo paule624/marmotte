@@ -20,6 +20,19 @@ interface Row {
   onClick: () => void;
 }
 
+function toolchainText(x: ToolchainItem): { title: string; detail: string } {
+  switch (x.kind) {
+    case "node-version":
+      return { title: t().nodeVersion(x.label, x.manager), detail: t().nodeVersionHint };
+    case "unavailable-simulators":
+      return { title: t().unavailableSims(x.count), detail: t().unavailableSimsHint };
+    case "simulator-runtime":
+      return { title: t().oldRuntime(x.label), detail: t().oldRuntimeHint };
+    case "android-image":
+      return { title: t().androidImage(x.label), detail: t().androidImageHint };
+  }
+}
+
 /** Everything shared by all projects that can be freed, biggest first. */
 export function Pantry({ caches, docker, toolchains, onEmpty, onEmptyDocker, onRemoveToolchain }: Props) {
   const rows: Row[] = [
@@ -33,8 +46,7 @@ export function Pantry({ caches, docker, toolchains, onEmpty, onEmptyDocker, onR
     })),
     ...toolchains.map((x) => ({
       key: x.id,
-      title: x.kind === "node-version" ? t().nodeVersion(x.label, x.manager) : t().unavailableSims(x.count),
-      detail: x.kind === "node-version" ? t().nodeVersionHint : t().unavailableSimsHint,
+      ...toolchainText(x),
       size: x.sizeBytes,
       action: t().remove,
       onClick: () => onRemoveToolchain(x.id),
