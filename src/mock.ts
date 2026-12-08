@@ -24,6 +24,7 @@ export function mockOverview(root: string): Overview {
       root: r,
       name,
       isGit: true,
+      worktreeOf: null,
       lastActivity: now - daysAgo * day,
       ecosystems: [...new Set(findings.map((f) => f.ecosystem))],
       findings,

@@ -10,6 +10,8 @@ pub struct Project {
     pub root: PathBuf,
     pub name: String,
     pub is_git: bool,
+    /// For a git worktree (`.git` is a file), the name of the repository it belongs to.
+    pub worktree_of: Option<String>,
     /// Last commit or checkout if it is a git repository, else the folder's own date.
     /// Seconds since the epoch.
     pub last_activity: Option<u64>,
@@ -41,6 +43,7 @@ pub fn group_projects(findings: &[Finding], scan_root: &Path) -> Vec<Project> {
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_else(|| root.to_string_lossy().into_owned()),
+                worktree_of: worktree_of(&root),
                 last_activity: last_activity(&root, is_git),
                 total_bytes: findings.iter().map(|f| f.size_bytes).sum(),
                 is_git,
@@ -78,4 +81,20 @@ fn last_activity(root: &Path, is_git: bool) -> Option<u64> {
         }
     }
     mtime(root)
+}
+
+/// A worktree's `.git` is a file: `gitdir: /path/to/repo/.git/worktrees/<name>`.
+fn worktree_of(root: &Path) -> Option<String> {
+    let dotgit = root.join(".git");
+    if !dotgit.is_file() {
+        return None;
+    }
+    let text = std::fs::read_to_string(dotgit).ok()?;
+    let gitdir = PathBuf::from(text.trim().strip_prefix("gitdir:")?.trim());
+    // .../repo/.git/worktrees/<name> -> repo
+    let repo = gitdir
+        .ancestors()
+        .find(|a| a.file_name().is_some_and(|n| n == ".git"))?
+        .parent()?;
+    Some(repo.file_name()?.to_string_lossy().into_owned())
 }

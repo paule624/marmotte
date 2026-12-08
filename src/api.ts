@@ -27,6 +27,8 @@ export interface Project {
   root: string;
   name: string;
   isGit: boolean;
+  /** For a git worktree, the repository it belongs to. */
+  worktreeOf: string | null;
   lastActivity: number | null;
   ecosystems: string[];
   findings: Finding[];

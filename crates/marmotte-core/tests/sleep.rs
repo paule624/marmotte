@@ -89,3 +89,28 @@ fn a_failed_wake_keeps_the_project_asleep() {
     assert!(wake(&mut burrow, tmp.path(), |_| {}).is_err());
     assert!(burrow.get(tmp.path()).is_some());
 }
+
+#[test]
+fn a_worktree_says_which_repository_it_belongs_to() {
+    let tmp = tempfile::tempdir().unwrap();
+    let repo = tmp.path().join("big-repo");
+    fs::create_dir_all(repo.join(".git/worktrees/agent-1")).unwrap();
+    let wt = repo.join(".claude/worktrees/agent-1");
+    fs::create_dir_all(&wt).unwrap();
+    fs::write(
+        wt.join(".git"),
+        format!(
+            "gitdir: {}\n",
+            repo.join(".git/worktrees/agent-1").display()
+        ),
+    )
+    .unwrap();
+    touch(&wt.join("package.json"), 10);
+    touch(&wt.join("node_modules/x.js"), 10_000);
+
+    let rules = Rules::builtin();
+    let report = scan_projects(&rules, &wt, &ScanOptions::default(), |_| {});
+    let projects = group_projects(&report.findings, &wt);
+    assert_eq!(projects[0].root, wt);
+    assert_eq!(projects[0].worktree_of.as_deref(), Some("big-repo"));
+}

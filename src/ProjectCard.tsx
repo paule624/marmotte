@@ -25,7 +25,9 @@ export function ProjectCard({ p, root, ready, busy, disabled, onSleep, onReveal 
         <Marmot mood={mood} size={52} />
         <div className="card-title">
           <h3 title={p.root} onDoubleClick={() => onReveal(p.root)}>{p.name}</h3>
-          {rel !== p.name && <div className="muted small ellipsis">{rel}</div>}
+          {p.worktreeOf
+            ? <div className="small ellipsis worktree" title={rel}>Worktree of {p.worktreeOf}</div>
+            : rel !== p.name && <div className="muted small ellipsis">{rel}</div>}
         </div>
       </header>
       <div className="weight">{bytes(p.totalBytes)}</div>
