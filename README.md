@@ -15,6 +15,8 @@ Cleaners (`npkill`, `kondo`, DaisyDisk, CleanMyMac) answer "what takes up space?
 - **The project, not the folder.** A pnpm monorepo is *one* project, woken up by *one* `pnpm install` at its root.
 - **Inactivity, not size.** 1, 3 or 6 months without a commit.
 - **Docker too**: the images a project's compose file built go to sleep with it, and `docker compose build` brings them back.
+- **Not only code**: recipes for Final Cut Pro (render files, proxies), Premiere Pro (previews, media cache), Lightroom (previews) and DaVinci Resolve (render cache).
+- **Duplicates**: files stored twice or more, identical byte for byte (size, then a BLAKE3 hash). The oldest copy is kept, the others can go to the Trash.
 - **The Pantry** holds what belongs to no project: global caches, Docker build cache, Node versions no project asks for, iOS simulators whose runtime is gone.
 - **Waking up**, which no other tool does: Marmotte picks the right command from the lockfiles (`pnpm-lock.yaml` → `pnpm install`, `uv.lock` → `uv sync`…) and runs it in your login shell, with your PATH.
 
@@ -23,6 +25,8 @@ Cleaners (`npkill`, `kondo`, DaisyDisk, CleanMyMac) answer "what takes up space?
 - **Trash by default**, permanent deletion as an option.
 - **Markers required**: a `target/` is only touched if a `Cargo.toml` or `pom.xml` sits next to it, a `.venv/` only if it holds a `pyvenv.cfg`.
 - **Every removal is checked again**: before putting a project to sleep, the engine scans it again and checks every folder against the recipes.
+- **Tool installs are never touched**: hidden folders in your home (`~/.nvm`, `~/.cargo`…) and global installs (`lib/node_modules`) are skipped by every scan and refused by every removal.
+- **Several projects at once**: they go to sleep one after the other, in a queue you can cancel.
 - **Nothing is written into your projects**: the list of sleeping projects lives in the app's data folder (`burrow.toml`).
 
 ## Platforms
