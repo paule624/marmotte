@@ -1,8 +1,10 @@
 //! Tauri shell: exposes marmotte-core to the web UI. No logic lives here.
 
+use marmotte_core::docker::{self, DockerPantryItem};
 use marmotte_core::{
     Burrow, CleanMode, CleanOutcome, Finding, Project, Rules, ScanOptions, SleepRecord,
-    WakeCommand, clean, group_projects, scan_caches, scan_projects, sleep, wake, wake_plan,
+    WakeCommand, attach_docker, clean, group_projects, scan_caches, scan_projects, sleep, wake,
+    wake_plan,
 };
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -23,6 +25,7 @@ struct Overview {
     awake: Vec<ProjectView>,
     sleeping: Vec<SleepRecord>,
     caches: Vec<Finding>,
+    docker_pantry: Vec<DockerPantryItem>,
     dirs_visited: u64,
 }
 
@@ -65,7 +68,8 @@ async fn scan(app: AppHandle, root: String) -> Result<Overview, String> {
         let report = scan_projects(&rules, &root, &ScanOptions::default(), |n| {
             let _ = app.emit("scan-progress", n);
         });
-        let projects = group_projects(&report.findings, &root);
+        let mut projects = group_projects(&report.findings, &root);
+        attach_docker(&mut projects);
 
         // A sleeping project that has its folders back was woken by hand: forget it.
         let before = burrow.records.len();
@@ -86,6 +90,7 @@ async fn scan(app: AppHandle, root: String) -> Result<Overview, String> {
                 .collect(),
             sleeping: burrow.records,
             caches: scan_caches(&rules).findings,
+            docker_pantry: docker::pantry(),
             dirs_visited: report.dirs_visited,
             root,
         })
@@ -107,7 +112,9 @@ async fn sleep_project(
         let root = PathBuf::from(root);
         let report = scan_projects(&rules, &root, &ScanOptions::default(), |_| {});
         let parent = root.parent().unwrap_or(Path::new("/"));
-        let project = group_projects(&report.findings, parent)
+        let mut projects = group_projects(&report.findings, parent);
+        attach_docker(&mut projects);
+        let project = projects
             .into_iter()
             .find(|p| p.root == root)
             .ok_or("nothing left to put to sleep in this project")?;
@@ -140,6 +147,14 @@ async fn clean_caches(paths: Vec<String>, permanent: bool) -> Result<Vec<CleanOu
     .map_err(|e| e.to_string())
 }
 
+/// Empty a Docker Pantry item: `build-cache` or `unused-images`.
+#[tauri::command]
+async fn empty_docker(id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || docker::empty_pantry(&id))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -150,7 +165,8 @@ pub fn run() {
             scan,
             sleep_project,
             wake_project,
-            clean_caches
+            clean_caches,
+            empty_docker
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

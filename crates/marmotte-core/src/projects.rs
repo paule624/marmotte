@@ -1,3 +1,4 @@
+use crate::docker::{self, DockerFootprint};
 use crate::scan::{Finding, FindingKind, mtime};
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -17,6 +18,9 @@ pub struct Project {
     pub last_activity: Option<u64>,
     pub ecosystems: Vec<String>,
     pub findings: Vec<Finding>,
+    /// Docker images built for this project, if it has a compose file.
+    pub docker: Option<DockerFootprint>,
+    /// Leftovers plus Docker images.
     pub total_bytes: u64,
 }
 
@@ -47,6 +51,7 @@ pub fn group_projects(findings: &[Finding], scan_root: &Path) -> Vec<Project> {
                 last_activity: last_activity(&root, is_git),
                 total_bytes: findings.iter().map(|f| f.size_bytes).sum(),
                 is_git,
+                docker: None,
                 ecosystems,
                 findings,
                 root,
@@ -55,6 +60,23 @@ pub fn group_projects(findings: &[Finding], scan_root: &Path) -> Vec<Project> {
         .collect();
     projects.sort_by_key(|p| std::cmp::Reverse(p.total_bytes));
     projects
+}
+
+/// Ask Docker which images belong to these projects (two `docker` calls in all; nothing happens
+/// if Docker is missing or stopped).
+pub fn attach_docker(projects: &mut [Project]) {
+    let roots: Vec<PathBuf> = projects.iter().map(|p| p.root.clone()).collect();
+    let mut found = docker::footprints(&roots);
+    for p in projects.iter_mut() {
+        if let Some(f) = found.remove(&p.root) {
+            p.total_bytes += f.total_bytes;
+            if !p.ecosystems.iter().any(|e| e == "Docker") {
+                p.ecosystems.push("Docker".into());
+            }
+            p.docker = Some(f);
+        }
+    }
+    projects.sort_by_key(|p| std::cmp::Reverse(p.total_bytes));
 }
 
 /// The nearest folder at or above `dir` (and not above `scan_root`) that is a git repository,

@@ -1,5 +1,6 @@
 import type { SleepRecord } from "./api";
-import { bytes, date } from "./format";
+import { bytes, date, groupBy } from "./format";
+import { t } from "./i18n";
 import { Marmot } from "./Marmot";
 
 interface Props {
@@ -9,34 +10,56 @@ interface Props {
   onWake: (r: SleepRecord) => void;
 }
 
-/** The burrow: sleeping projects, each curled up in its own chamber. */
+/** Sleeping projects, each with what went to sleep and how it wakes up. */
 export function Burrow({ sleeping, waking, disabled, onWake }: Props) {
-  const freed = sleeping.reduce((s, r) => s + r.freedBytes, 0);
+  if (!sleeping.length) {
+    return (
+      <div className="empty-state">
+        <Marmot mood="asleep" size={120} />
+        <p className="muted">{t().burrowEmpty}</p>
+      </div>
+    );
+  }
   return (
-    <section className="burrow">
-      <div className="burrow-head">
-        <h2>The burrow</h2>
-        <span>
-          {sleeping.length
-            ? `${sleeping.length} project${sleeping.length > 1 ? "s" : ""} asleep · ${bytes(freed)} freed`
-            : "Nobody is sleeping yet. Put a project to sleep and it curls up down here."}
-        </span>
-      </div>
-      <div className="chambers">
-        {sleeping.map((r) => (
-          <div key={r.project} className={`chamber ${waking === r.project ? "waking" : ""}`}>
-            <Marmot mood="asleep" size={84} />
-            <div className="chamber-name" title={r.project}>{r.name}</div>
-            <div className="chamber-meta">Since {date(r.sleptAt)} · {bytes(r.freedBytes)}</div>
-            <div className="chamber-cmds">
-              {r.wake.length ? r.wake.map((c) => <code key={c.cwd + c.run}>{c.run}</code>) : <span>rebuilds on next build</span>}
-            </div>
-            <button className="wake" disabled={disabled} onClick={() => onWake(r)}>
-              {waking === r.project ? "Waking…" : "Wake up"}
-            </button>
-          </div>
-        ))}
-      </div>
-    </section>
+    <div className="burrow">
+      {sleeping.map((r) => {
+        const items = groupBy(r.items.map((i) => ({ key: i.kind, bytes: i.sizeBytes })));
+        const wake = groupBy(r.wake.map((c) => ({ key: c.run, bytes: 0 })));
+        return (
+          <article key={r.project} className={`card asleep ${waking === r.project ? "waking" : ""}`}>
+            <header>
+              <Marmot mood="asleep" size={56} />
+              <div className="card-title">
+                <h3 title={r.project}>{r.name}</h3>
+                <div className="muted small">{t().asleepSince(date(r.sleptAt))}</div>
+              </div>
+            </header>
+            <div className="weight">{bytes(r.freedBytes)} <span className="muted freed">{t().freed}</span></div>
+            {items.length ? (
+              <ul className="parts">
+                {items.map((g) => (
+                  <li key={g.key}>
+                    <span className="ellipsis">{g.key}{g.count > 1 && <span className="count"> ×{g.count}</span>}</span>
+                    <span>{bytes(g.bytes)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="muted small">{t().oldRecord}</p>}
+            <footer>
+              <div className="meta small muted">
+                <span className="ellipsis" title={r.wake.map((c) => `${c.run}  (${c.cwd})`).join("\n")}>
+                  {wake.length ? <>{t().wakesWith} {wake.map((w, i) => (
+                    <span key={w.key}>{i > 0 && ", "}<code>{w.key}</code>{w.count > 1 && ` ×${w.count}`}</span>
+                  ))}</> : t().rebuilds}
+                </span>
+              </div>
+              <button className="secondary" disabled={disabled} onClick={() => onWake(r)}>
+                {waking === r.project ? t().waking : t().wakeUp}
+              </button>
+            </footer>
+          </article>
+        );
+      })}
+    </div>
   );
 }

@@ -54,6 +54,8 @@ fn sleep_then_wake_round_trip() {
     let record = sleep(&rules, &mut burrow, project, CleanMode::Delete).unwrap();
     assert!(!proj.join("node_modules").exists());
     assert!(record.freed_bytes > 0);
+    assert_eq!(record.items.len(), 1);
+    assert_eq!(record.items[0].label, "node_modules");
     assert_eq!(record.wake[0].run, "npm install");
 
     // Survives a restart.
@@ -85,6 +87,7 @@ fn a_failed_wake_keeps_the_project_asleep() {
             cwd: tmp.path().to_path_buf(),
             run: "exit 3".into(),
         }],
+        items: vec![],
     });
     assert!(wake(&mut burrow, tmp.path(), |_| {}).is_err());
     assert!(burrow.get(tmp.path()).is_some());

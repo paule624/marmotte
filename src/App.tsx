@@ -1,27 +1,27 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  cleanCaches, defaultRoot, inTauri, pickFolder, reveal, scan, sleepProject, wakeProject,
+  cleanCaches, defaultRoot, emptyDocker, inTauri, pickFolder, reveal, scan, sleepProject, wakeProject,
   type Overview, type Project, type SleepRecord,
 } from "./api";
 import { Burrow } from "./Burrow";
-import { bytes, daysAgo } from "./format";
+import { bytes, daysAgo, num } from "./format";
+import { t } from "./i18n";
 import { Marmot } from "./Marmot";
+import { Pantry } from "./Pantry";
 import { ProjectCard } from "./ProjectCard";
 import "./App.css";
 
-const thresholds = [
-  { days: 30, label: "1 month" },
-  { days: 90, label: "3 months" },
-  { days: 180, label: "6 months" },
-];
-
+const thresholds = [30, 90, 180];
+type Tab = "awake" | "asleep" | "pantry";
 type Log = { root: string; name: string; lines: string[]; error?: string; done?: boolean };
 
 export default function App() {
   const [root, setRoot] = useState("");
   const [data, setData] = useState<Overview | null>(null);
   const [scanning, setScanning] = useState<number | null>(null);
+  const [tab, setTab] = useState<Tab>("awake");
   const [threshold, setThreshold] = useState(90);
+  const [sortBy, setSortBy] = useState<"size" | "age">("size");
   const [permanent, setPermanent] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [log, setLog] = useState<Log | null>(null);
@@ -32,15 +32,20 @@ export default function App() {
   }, []);
 
   const isReady = (p: Project) => (daysAgo(p.lastActivity) ?? 0) >= threshold;
-  const projects = useMemo(() => {
-    const awake = data?.awake ?? [];
-    // Projects ready for bed first, heaviest first; then the active ones.
-    return [...awake].sort((a, b) => Number(isReady(b)) - Number(isReady(a)) || b.totalBytes - a.totalBytes);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, threshold]);
+  const projects = useMemo(
+    () =>
+      [...(data?.awake ?? [])].sort((a, b) =>
+        sortBy === "size" ? b.totalBytes - a.totalBytes : (a.lastActivity ?? 0) - (b.lastActivity ?? 0),
+      ),
+    [data, sortBy],
+  );
   const ready = projects.filter(isReady);
   const readyBytes = ready.reduce((s, p) => s + p.totalBytes, 0);
-  const cacheBytes = (data?.caches ?? []).reduce((s, c) => s + c.sizeBytes, 0);
+  const sleeping = data?.sleeping ?? [];
+  const freedBytes = sleeping.reduce((s, r) => s + r.freedBytes, 0);
+  const pantryBytes =
+    (data?.caches ?? []).reduce((s, c) => s + c.sizeBytes, 0) +
+    (data?.dockerPantry ?? []).reduce((s, d) => s + d.reclaimableBytes, 0);
 
   async function runScan() {
     setScanning(0);
@@ -95,98 +100,110 @@ export default function App() {
     else setError(`${path}: ${out.error}`);
   }
 
-  return (
-    <div className="world">
-      <div className="sky">
-        <header className="top">
-          <div className="brand">
-            <Marmot mood="awake" size={40} />
-            <h1>Marmotte</h1>
-          </div>
-          <div className="folder">
-            <code title={root}>{root || "…"}</code>
-            {inTauri && <button className="link" onClick={async () => { const p = await pickFolder(); if (p) setRoot(p); }}>Change</button>}
-            <button className="primary" onClick={runScan} disabled={scanning != null || !root}>
-              {scanning != null ? `${scanning.toLocaleString("en-US")} folders…` : data ? "Rescan" : "Find my projects"}
-            </button>
-          </div>
-        </header>
+  async function clearDocker(id: string) {
+    try {
+      await emptyDocker(id);
+      setData((d) => d && { ...d, dockerPantry: d.dockerPantry.filter((x) => x.id !== id) });
+    } catch (e) {
+      setError(String(e));
+    }
+  }
 
+  const tabs: { id: Tab; label: string; badge: string }[] = [
+    { id: "awake", label: t().tabAwake, badge: `${projects.length}` },
+    { id: "asleep", label: t().tabAsleep, badge: sleeping.length ? `${sleeping.length} · ${bytes(freedBytes)}` : "0" },
+    { id: "pantry", label: t().tabPantry, badge: bytes(pantryBytes) },
+  ];
+
+  return (
+    <div className="app">
+      <header className="top">
+        <div className="brand">
+          <Marmot mood="awake" size={34} />
+          <h1>Marmotte</h1>
+        </div>
+        {data && (
+          <nav className="tabs">
+            {tabs.map((x) => (
+              <button key={x.id} className={tab === x.id ? "on" : ""} onClick={() => setTab(x.id)}>
+                {x.label} <span className="badge">{x.badge}</span>
+              </button>
+            ))}
+          </nav>
+        )}
+        <div className="folder">
+          <code title={root}>{root || "…"}</code>
+          {inTauri && <button className="link" onClick={async () => { const p = await pickFolder(); if (p) setRoot(p); }}>{t().change}</button>}
+          <button className="primary" onClick={runScan} disabled={scanning != null || !root}>
+            {scanning != null ? t().folders(num(scanning)) : data ? t().rescan : t().find}
+          </button>
+        </div>
+      </header>
+
+      <main>
         {error && <pre className="error" onClick={() => setError(null)}>{error}</pre>}
+
+        {log && (
+          <div className={`log-panel ${log.error ? "failed" : ""}`}>
+            <div className="log-head">
+              <strong>{log.error ? t().didntWake(log.name) : log.done ? t().isAwake(log.name) : t().wakingName(log.name)}</strong>
+              {(log.done || log.error) && <button className="link" onClick={() => setLog(null)}>{t().close}</button>}
+            </div>
+            <pre>{[...log.lines, log.error].filter(Boolean).join("\n")}</pre>
+          </div>
+        )}
 
         {!data ? (
           <div className="welcome">
-            <Marmot mood="drowsy" size={140} />
-            <h2>Your old projects are hibernating anyway.</h2>
-            <p>Marmotte finds the projects you haven't touched in months and puts them to sleep: their <code>node_modules</code>, <code>target</code> and <code>.venv</code> go to the Trash, and Marmotte remembers how to bring them back. One click wakes them up again.</p>
-            {!inTauri && <p className="muted">Demo mode in the browser: the data is made up.</p>}
+            <Marmot mood="drowsy" size={120} />
+            <h2>{t().welcomeTitle}</h2>
+            <p>{t().welcomeText}</p>
+            {!inTauri && <p className="muted">{t().demo}</p>}
           </div>
-        ) : (
+        ) : tab === "awake" ? (
           <>
             <section className="summary">
               <div>
                 <div className="summary-n">{bytes(readyBytes)}</div>
-                <div>
-                  in {ready.length} project{ready.length === 1 ? "" : "s"} with no commit for
+                <div className="muted">
+                  {t().readyIn(ready.length)}
                   <span className="seg">
-                    {thresholds.map((t) => (
-                      <button key={t.days} className={threshold === t.days ? "on" : ""} onClick={() => setThreshold(t.days)}>{t.label}</button>
+                    {thresholds.map((d) => (
+                      <button key={d} className={threshold === d ? "on" : ""} onClick={() => setThreshold(d)}>{t().months(d / 30)}</button>
                     ))}
                   </span>
                 </div>
               </div>
-              <button className="sleep big" disabled={!ready.length || busy != null} onClick={sleepAll}>
-                Put {ready.length === 1 ? "it" : `all ${ready.length}`} to sleep
+              <button className="primary big" disabled={!ready.length || busy != null} onClick={sleepAll}>
+                {t().sleepAll(ready.length)}
               </button>
             </section>
-
-            <section className="meadow">
+            <div className="sortbar small muted">
+              {t().sortBy}
+              <span className="seg">
+                <button className={sortBy === "size" ? "on" : ""} onClick={() => setSortBy("size")}>{t().bySize}</button>
+                <button className={sortBy === "age" ? "on" : ""} onClick={() => setSortBy("age")}>{t().byAge}</button>
+              </span>
+            </div>
+            <section className="grid">
               {projects.length ? projects.map((p) => (
                 <ProjectCard key={p.root} p={p} root={data.root} ready={isReady(p)} busy={busy === p.root}
                   disabled={busy != null} onSleep={doSleep} onReveal={reveal} />
-              )) : <p className="muted">Every project is asleep. The meadow is quiet.</p>}
+              )) : <p className="muted">{t().allAsleep}</p>}
             </section>
           </>
+        ) : tab === "asleep" ? (
+          <Burrow sleeping={[...sleeping].sort((a, b) => b.freedBytes - a.freedBytes)} waking={busy} disabled={busy != null} onWake={doWake} />
+        ) : (
+          <Pantry caches={data.caches} docker={data.dockerPantry} onEmpty={clearCache} onEmptyDocker={clearDocker} />
         )}
-      </div>
+      </main>
 
       {data && (
-        <>
-          <div className="grass" />
-          <div className="earth">
-            {log && (
-              <div className={`log-panel ${log.error ? "failed" : ""}`}>
-                <div className="log-head">
-                  <strong>{log.error ? `${log.name} didn't wake up` : log.done ? `${log.name} is awake ☀️` : `Waking ${log.name}…`}</strong>
-                  {(log.done || log.error) && <button className="link light" onClick={() => setLog(null)}>Close</button>}
-                </div>
-                <pre>{[...log.lines, log.error].filter(Boolean).join("\n")}</pre>
-              </div>
-            )}
-
-            <Burrow sleeping={data.sleeping} waking={busy} disabled={busy != null} onWake={doWake} />
-
-            {data.caches.length > 0 && (
-              <details className="pantry">
-                <summary>Pantry: shared caches · {bytes(cacheBytes)}</summary>
-                <p className="small">Not tied to a project. They fill up again on the next install.</p>
-                {data.caches.map((c) => (
-                  <div key={c.path} className="pantry-row">
-                    <span>{c.ruleName}</span>
-                    <span className="ellipsis small">{c.path}</span>
-                    <strong>{bytes(c.sizeBytes)}</strong>
-                    <button className="ghost" onClick={() => clearCache(c.path)}>Empty</button>
-                  </div>
-                ))}
-              </details>
-            )}
-
-            <footer className="small">
-              <label><input type="checkbox" checked={permanent} onChange={(e) => setPermanent(e.target.checked)} /> Delete for good instead of moving to the Trash</label>
-              <span>{data.dirsVisited.toLocaleString("en-US")} folders scanned</span>
-            </footer>
-          </div>
-        </>
+        <footer className="bottom small muted">
+          <label><input type="checkbox" checked={permanent} onChange={(e) => setPermanent(e.target.checked)} /> {t().permanent}</label>
+          <span>{t().scanned(num(data.dirsVisited))}</span>
+        </footer>
       )}
     </div>
   );

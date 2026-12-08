@@ -23,6 +23,13 @@ export interface WakeCommand {
   run: string;
 }
 
+export interface DockerFootprint {
+  composeProject: string;
+  dir: string;
+  images: { id: string; name: string; sizeBytes: number }[];
+  totalBytes: number;
+}
+
 export interface Project {
   root: string;
   name: string;
@@ -32,8 +39,15 @@ export interface Project {
   lastActivity: number | null;
   ecosystems: string[];
   findings: Finding[];
+  docker: DockerFootprint | null;
   totalBytes: number;
   wake: WakeCommand[];
+}
+
+export interface SleptItem {
+  kind: string;
+  label: string;
+  sizeBytes: number;
 }
 
 export interface SleepRecord {
@@ -44,6 +58,12 @@ export interface SleepRecord {
   freedBytes: number;
   removed: string[];
   wake: WakeCommand[];
+  items: SleptItem[];
+}
+
+export interface DockerPantryItem {
+  id: "build-cache" | "unused-images";
+  reclaimableBytes: number;
 }
 
 export interface Overview {
@@ -51,6 +71,7 @@ export interface Overview {
   awake: Project[];
   sleeping: SleepRecord[];
   caches: Finding[];
+  dockerPantry: DockerPantryItem[];
   dirsVisited: number;
 }
 
@@ -100,6 +121,10 @@ export async function sleepProject(p: Project, permanent: boolean): Promise<Slee
       freedBytes: p.totalBytes,
       removed: p.findings.map((f) => f.path),
       wake: p.wake,
+      items: [
+        ...p.findings.map((f) => ({ kind: f.ruleName, label: f.path.slice(p.root.length + 1), sizeBytes: f.sizeBytes })),
+        ...(p.docker?.images.map((i) => ({ kind: "Docker image", label: i.name, sizeBytes: i.sizeBytes })) ?? []),
+      ],
     };
   }
   return invoke<SleepRecord>("sleep_project", { root: p.root, permanent });
@@ -124,6 +149,14 @@ export async function wakeProject(root: string, onLine: (line: string) => void):
 export async function cleanCaches(paths: string[], permanent: boolean): Promise<CleanOutcome[]> {
   if (!inTauri) return paths.map((path) => ({ path, ok: true, error: null }));
   return invoke<CleanOutcome[]>("clean_caches", { paths, permanent });
+}
+
+export async function emptyDocker(id: string): Promise<void> {
+  if (!inTauri) {
+    await wait(400);
+    return;
+  }
+  await invoke("empty_docker", { id });
 }
 
 export async function reveal(path: string) {

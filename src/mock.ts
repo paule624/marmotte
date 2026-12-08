@@ -25,6 +25,7 @@ export function mockOverview(root: string): Overview {
       name,
       isGit: true,
       worktreeOf: null,
+      docker: null,
       lastActivity: now - daysAgo * day,
       ecosystems: [...new Set(findings.map((f) => f.ecosystem))],
       findings,
@@ -42,11 +43,24 @@ export function mockOverview(root: string): Overview {
     ["packages/ui/node_modules", "node_modules", "JavaScript", 90],
   ]);
   monorepo.wake = ["", "/packages/api", "/packages/web", "/packages/ui"].map((d) => ({ cwd: monorepo.root + d, run: "npm install" }));
+  const chess = project("supa-chess", 182, "pnpm install", [["node_modules", "node_modules", "JavaScript", 640], [".turbo", "Turborepo (.turbo)", "JavaScript", 90]]);
+  chess.docker = {
+    composeProject: "supa-chess",
+    dir: chess.root,
+    images: [
+      { id: "a1", name: "supa-chess-server:local", sizeBytes: 331 * mb },
+      { id: "a2", name: "supa-chess-web:local", sizeBytes: 90 * mb },
+    ],
+    totalBytes: 421 * mb,
+  };
+  chess.totalBytes += 421 * mb;
+  chess.ecosystems.push("Docker");
+  chess.wake.push({ cwd: chess.root, run: "docker compose build" });
   const awake = [
+    chess,
     monorepo,
     project("seira", 410, "composer install", [["node_modules", "node_modules", "JavaScript", 520], ["vendor", "Composer (vendor)", "PHP", 140]]),
     project("ml-tp", 215, "uv sync", [[".venv", "Python virtualenv", "Python", 2900]]),
-    project("supa-chess", 182, "pnpm install", [["node_modules", "node_modules", "JavaScript", 640], [".turbo", "Turborepo (.turbo)", "JavaScript", 90]]),
     project("leboncoin-guessr", 96, "npm install", [["node_modules", "node_modules", "JavaScript", 450], [".next", "Next.js (.next)", "JavaScript", 210]]),
     project("cecapp", 41, "pnpm install", [["node_modules", "node_modules", "JavaScript", 1630], ["apps/expo/android/build", "Gradle (build)", "JVM / Android", 2100]]),
     project("ohletter", 12, "pnpm install", [["node_modules", "node_modules", "JavaScript", 980], [".next", "Next.js (.next)", "JavaScript", 380]]),
@@ -79,6 +93,10 @@ export function mockOverview(root: string): Overview {
         freedBytes: 1240 * mb,
         removed: [],
         wake: [{ cwd: `${root}/bad-pitch`, run: "pnpm install" }],
+        items: [
+          { kind: "node_modules", label: "node_modules", sizeBytes: 980 * mb },
+          { kind: "Next.js (.next)", label: ".next", sizeBytes: 260 * mb },
+        ],
       },
     ],
     caches: [
@@ -86,6 +104,10 @@ export function mockOverview(root: string): Overview {
       cache("gradle-caches", "Gradle (global caches)", "JVM / Android", ".gradle/caches", 5_300),
       cache("pnpm-store", "pnpm store", "JavaScript", "Library/pnpm/store", 4_100),
       cache("npm-cache", "npm cache", "JavaScript", ".npm/_cacache", 2_200),
+    ],
+    dockerPantry: [
+      { id: "build-cache", reclaimableBytes: 5_100_000_000 },
+      { id: "unused-images", reclaimableBytes: 8_500_000_000 },
     ],
     dirsVisited: 48_213,
   };
