@@ -26,7 +26,7 @@ struct Overview {
     dirs_visited: u64,
 }
 
-fn burrowitory(app: &AppHandle) -> Result<Burrow, String> {
+fn open_burrow(app: &AppHandle) -> Result<Burrow, String> {
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     let path = dir.join("burrow.toml");
     // Before v0.2 the file was called dortoir.toml.
@@ -58,7 +58,7 @@ fn default_root() -> Option<String> {
 /// Emits `scan-progress` with the number of folders visited.
 #[tauri::command]
 async fn scan(app: AppHandle, root: String) -> Result<Overview, String> {
-    let mut burrow = burrowitory(&app)?;
+    let mut burrow = open_burrow(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let rules = Rules::builtin();
         let root = PathBuf::from(root);
@@ -101,7 +101,7 @@ async fn sleep_project(
     root: String,
     permanent: bool,
 ) -> Result<SleepRecord, String> {
-    let mut burrow = burrowitory(&app)?;
+    let mut burrow = open_burrow(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let rules = Rules::builtin();
         let root = PathBuf::from(root);
@@ -120,7 +120,7 @@ async fn sleep_project(
 /// Run the project's wake commands. Emits `wake-log` with each output line.
 #[tauri::command]
 async fn wake_project(app: AppHandle, root: String) -> Result<(), String> {
-    let mut burrow = burrowitory(&app)?;
+    let mut burrow = open_burrow(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         wake(&mut burrow, Path::new(&root), |line| {
             let _ = app.emit("wake-log", line.to_string());
