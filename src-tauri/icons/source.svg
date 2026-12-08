@@ -19,12 +19,9 @@
     <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
     <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#glow)"/>
   </g>
-  <!-- burrow mound -->
-  <ellipse cx="512" cy="860" rx="330" ry="70" fill="#232843" opacity="0.55"/>
-  <!-- marmot (drowsy), from the app's mascot, viewBox 64 scaled -->
-  <g transform="translate(512 545) scale(10.2) translate(-32 -34)">
-    <ellipse cx="32" cy="50" rx="21" ry="14" fill="#9c6c45"/>
-    <circle cx="15" cy="15" r="5.5" fill="#9c6c45"/>
+  <!-- the marmot's head (drowsy), from the app's mascot -->
+  <g transform="translate(512 530) scale(13.5) translate(-32 -28)">
+        <circle cx="15" cy="15" r="5.5" fill="#9c6c45"/>
     <circle cx="49" cy="15" r="5.5" fill="#9c6c45"/>
     <circle cx="15" cy="15" r="2.6" fill="#6b4529"/>
     <circle cx="49" cy="15" r="2.6" fill="#6b4529"/>
@@ -34,7 +31,5 @@
     <path d="M20.5 26.2q4.2-2.1 8.5 0M35 26.2q4.2-2.1 8.5 0" stroke="#7a5233" stroke-width="1.5" fill="none" stroke-linecap="round"/>
     <ellipse cx="32" cy="34.5" rx="3.2" ry="2.1" fill="#2b1d12"/>
     <rect x="29.4" y="38" width="5.2" height="4.2" rx="1" fill="#fff"/>
-    <ellipse cx="23.5" cy="54" rx="4.3" ry="3.2" fill="#7a5233"/>
-    <ellipse cx="40.5" cy="54" rx="4.3" ry="3.2" fill="#7a5233"/>
   </g>
 </svg>
