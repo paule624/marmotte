@@ -104,3 +104,4 @@ code { font-family: ui-monospace, "SF Mono", monospace; font-size: 11.5px; backg
 .earth footer { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 24px; color: #cdb99d; }
 .earth footer label { display: flex; gap: 6px; align-items: center; }
 .sleep, .wake { white-space: nowrap; }
+.marmot { flex: none; }
