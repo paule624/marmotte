@@ -34,7 +34,7 @@ export function mockOverview(root: string): Overview {
 
   const awake = [
     project("seira", 410, "composer install", [["node_modules", "node_modules", "JavaScript", 520], ["vendor", "Composer (vendor)", "PHP", 140]]),
-    project("ml-tp", 215, "uv sync", [[".venv", "Environnement virtuel Python", "Python", 2900]]),
+    project("ml-tp", 215, "uv sync", [[".venv", "Python virtualenv", "Python", 2900]]),
     project("supa-chess", 182, "pnpm install", [["node_modules", "node_modules", "JavaScript", 640], [".turbo", "Turborepo (.turbo)", "JavaScript", 90]]),
     project("leboncoin-guessr", 96, "npm install", [["node_modules", "node_modules", "JavaScript", 450], [".next", "Next.js (.next)", "JavaScript", 210]]),
     project("cecapp", 41, "pnpm install", [["node_modules", "node_modules", "JavaScript", 1630], ["apps/expo/android/build", "Gradle (build)", "JVM / Android", 2100]]),
@@ -72,9 +72,9 @@ export function mockOverview(root: string): Overview {
     ],
     caches: [
       cache("xcode-derived-data", "Xcode DerivedData", "Apple", "Library/Developer/Xcode/DerivedData", 14_200),
-      cache("gradle-caches", "Gradle (caches globaux)", "JVM / Android", ".gradle/caches", 5_300),
-      cache("pnpm-store", "Store pnpm", "JavaScript", "Library/pnpm/store", 4_100),
-      cache("npm-cache", "Cache npm", "JavaScript", ".npm/_cacache", 2_200),
+      cache("gradle-caches", "Gradle (global caches)", "JVM / Android", ".gradle/caches", 5_300),
+      cache("pnpm-store", "pnpm store", "JavaScript", "Library/pnpm/store", 4_100),
+      cache("npm-cache", "npm cache", "JavaScript", ".npm/_cacache", 2_200),
     ],
     dirsVisited: 48_213,
   };

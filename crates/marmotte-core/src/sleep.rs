@@ -32,16 +32,16 @@ pub struct SleepRecord {
 /// The list of sleeping projects, kept in one TOML file in the app's data folder (never inside
 /// the projects, so nothing ends up in their git history).
 #[derive(Debug, Default, Serialize, Deserialize)]
-pub struct Dormitory {
+pub struct Burrow {
     #[serde(skip)]
     path: PathBuf,
     #[serde(default, rename = "sleeping")]
     pub records: Vec<SleepRecord>,
 }
 
-impl Dormitory {
+impl Burrow {
     pub fn load(path: &Path) -> Self {
-        let mut d: Dormitory = std::fs::read_to_string(path)
+        let mut d: Burrow = std::fs::read_to_string(path)
             .ok()
             .and_then(|s| toml::from_str(&s).ok())
             .unwrap_or_default();
@@ -93,10 +93,10 @@ pub fn wake_plan(rules: &Rules, project: &Project) -> Vec<WakeCommand> {
     plan
 }
 
-/// Put a project to sleep: remove its Dépouilles and remember how to bring them back.
+/// Put a project to sleep: remove its Leftovers and remember how to bring them back.
 pub fn sleep(
     rules: &Rules,
-    dorm: &mut Dormitory,
+    burrow: &mut Burrow,
     project: &Project,
     mode: CleanMode,
 ) -> Result<SleepRecord, String> {
@@ -120,7 +120,7 @@ pub fn sleep(
         .sum();
 
     // A project slept twice keeps the commands of both naps.
-    let mut wake = dorm
+    let mut wake = burrow
         .get(&project.root)
         .map(|r| r.wake.clone())
         .unwrap_or_default();
@@ -129,7 +129,10 @@ pub fn sleep(
             wake.push(c);
         }
     }
-    let previous = dorm.get(&project.root).map(|r| r.freed_bytes).unwrap_or(0);
+    let previous = burrow
+        .get(&project.root)
+        .map(|r| r.freed_bytes)
+        .unwrap_or(0);
     let record = SleepRecord {
         project: project.root.clone(),
         name: project.name.clone(),
@@ -139,29 +142,32 @@ pub fn sleep(
         removed,
         wake,
     };
-    dorm.forget(&project.root);
-    dorm.records.push(record.clone());
-    dorm.save()?;
+    burrow.forget(&project.root);
+    burrow.records.push(record.clone());
+    burrow.save()?;
     Ok(record)
 }
 
 /// Wake a project up: run its commands one by one, streaming their output to `on_line`.
-/// Stops at the first failing command. The project leaves the Dormitory only if all succeed.
+/// Stops at the first failing command. The project leaves the Burrow only if all succeed.
 pub fn wake(
-    dorm: &mut Dormitory,
+    burrow: &mut Burrow,
     project: &Path,
     mut on_line: impl FnMut(&str),
 ) -> Result<(), String> {
-    let record = dorm.get(project).cloned().ok_or("ce projet ne dort pas")?;
+    let record = burrow
+        .get(project)
+        .cloned()
+        .ok_or("this project is not asleep")?;
     for cmd in &record.wake {
         on_line(&format!("$ {}  ({})", cmd.run, cmd.cwd.display()));
         run(cmd, &mut on_line)?;
     }
     if record.wake.is_empty() {
-        on_line("Rien à lancer : tout se reconstruit au prochain build.");
+        on_line("Nothing to run: everything rebuilds on the next build.");
     }
-    dorm.forget(project);
-    dorm.save()
+    burrow.forget(project);
+    burrow.save()
 }
 
 fn run(cmd: &WakeCommand, on_line: &mut impl FnMut(&str)) -> Result<(), String> {
@@ -174,7 +180,7 @@ fn run(cmd: &WakeCommand, on_line: &mut impl FnMut(&str)) -> Result<(), String> 
         .stdout(Stdio::piped())
         .stdin(Stdio::null())
         .spawn()
-        .map_err(|e| format!("impossible de lancer {shell} : {e}"))?;
+        .map_err(|e| format!("could not start {shell}: {e}"))?;
     if let Some(out) = child.stdout.take() {
         for line in BufReader::new(out).lines().map_while(Result::ok) {
             on_line(&line);
@@ -184,7 +190,7 @@ fn run(cmd: &WakeCommand, on_line: &mut impl FnMut(&str)) -> Result<(), String> 
     if status.success() {
         Ok(())
     } else {
-        Err(format!("« {} » a échoué ({status})", cmd.run))
+        Err(format!("`{}` failed ({status})", cmd.run))
     }
 }
 

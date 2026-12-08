@@ -1,27 +1,27 @@
-# Contribuer à Marmotte
+# Contributing to Marmotte
 
-Merci ! Trois façons d'aider, de la plus simple à la plus technique.
+Thanks! Three ways to help, from easiest to most technical.
 
-## 1. Ajouter une recette (5 minutes, sans Rust)
+## 1. Add a recipe (5 minutes, no Rust)
 
-Ton outil préféré laisse des gigas dans tes projets et Marmotte ne le voit pas, ou ne sait pas le réveiller ? Ajoute une entrée dans [`rules/projects.toml`](rules/projects.toml) ou [`rules/caches.toml`](rules/caches.toml). Le format est décrit dans [`rules/README.md`](rules/README.md).
+Your favourite tool leaves gigabytes in your projects and Marmotte doesn't see them, or doesn't know how to wake them? Add an entry to [`rules/projects.toml`](rules/projects.toml) or [`rules/caches.toml`](rules/caches.toml). The format is described in [`rules/README.md`](rules/README.md).
 
-Avant d'ouvrir la PR :
+Before opening the PR:
 
 ```bash
 cargo test -p marmotte-core
 ```
 
-Le test `builtin_rules_parse` vérifie que le TOML est valide et que l'identifiant est unique.
+The `builtin_rules_parse` test checks that the TOML is valid and that ids are unique.
 
-## 2. Signaler un faux positif
+## 2. Report a false positive
 
-Marmotte a proposé d'endormir quelque chose qui n'aurait pas dû l'être, ou un réveil a échoué ? C'est le bug le plus grave possible : ouvre une issue avec le chemin, le contenu du dossier parent et la recette en cause.
+Marmotte offered to put something to sleep that it shouldn't have, or a wake-up failed? That's the worst bug there is: open an issue with the path, what the parent folder contains, and the recipe involved.
 
 ## 3. Code
 
-- Le moteur (`crates/marmotte-core`) ne dépend pas de Tauri. Toute la logique y vit, avec ses tests.
-- `src-tauri` ne fait que relayer.
-- `pnpm dev` lance l'interface dans un navigateur avec des données de démo (`src/mock.ts`).
+- The engine (`crates/marmotte-core`) has no Tauri dependency. All the logic lives there, with its tests.
+- `src-tauri` only relays.
+- `pnpm dev` runs the UI in a browser with demo data (`src/mock.ts`).
 
-Conventions : `cargo fmt`, `cargo clippy`, et `pnpm build` doit passer.
+Conventions: `cargo fmt`, `cargo clippy`, and `pnpm build` must pass.

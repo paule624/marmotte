@@ -1,15 +1,16 @@
-# Marmotte : langage du domaine
+# Marmotte: domain language
 
-| Terme | Définition |
+| Term | Meaning |
 |---|---|
-| **Projet** | Un dépôt git (ou, à défaut, le dossier juste au-dessus d'une Dépouille). L'unité qu'on endort et réveille |
-| **Dépouille** | Un dossier régénérable qu'un outil de dev a laissé dans un Projet (`node_modules`, `target`, `.venv`) |
-| **Recette** | La description, en TOML, d'un type de Dépouille : nom du dossier, Témoin, Sûreté, et comment la réveiller |
-| **Témoin** | Le fichier qui prouve qu'un dossier est une Dépouille : `package.json` à côté de `node_modules`, `pyvenv.cfg` dans `.venv` |
-| **Inactivité** | Le temps depuis le dernier commit ou checkout du Projet (date de `.git/logs/HEAD`), ou depuis la date du dossier s'il n'est pas sous git |
-| **Endormir** | Mettre les Dépouilles d'un Projet à la corbeille et noter ses Commandes de réveil dans le Dortoir |
-| **Réveiller** | Relancer les Commandes de réveil d'un Projet endormi. Il ne quitte le Dortoir que si toutes réussissent |
-| **Commande de réveil** | Une commande et le dossier où la lancer (`pnpm install` à la racine du monorepo), choisie d'après les lockfiles présents |
-| **Dortoir** | Le fichier `dortoir.toml`, dans le dossier de données de l'app, qui liste les Projets endormis. Jamais dans les Projets |
-| **Cache partagé** | Une Dépouille liée à aucun Projet, à un emplacement connu (`~/Library/Developer/Xcode/DerivedData`). On la vide, on ne l'endort pas |
-| **Sûreté** | `safe` (régénérable) ou `caution` (à vérifier) |
+| **Project** | A git repository (or, failing that, the folder right above a Leftover). What you put to sleep and wake up |
+| **Leftover** | A folder a dev tool left in a Project that can be regenerated (`node_modules`, `target`, `.venv`) |
+| **Recipe** | The TOML description of a kind of Leftover: folder name, Marker, Safety, and how to wake it |
+| **Marker** | The file that proves a folder is a Leftover: `package.json` next to `node_modules`, `pyvenv.cfg` inside `.venv` |
+| **Inactivity** | Time since the Project's last commit or checkout (date of `.git/logs/HEAD`), or since the folder's own date outside git |
+| **Sleep** | Move a Project's Leftovers to the Trash and write its Wake commands to the Burrow |
+| **Wake** | Run a sleeping Project's Wake commands. It leaves the Burrow only if they all succeed |
+| **Wake command** | A command and the folder to run it in (`pnpm install` at the monorepo root), picked from the lockfiles present |
+| **Meadow** | The grid of awake Projects |
+| **Burrow** | The sleeping Projects, stored in `burrow.toml` in the app's data folder. Never inside a Project |
+| **Pantry** | Shared caches tied to no Project (`~/Library/Developer/Xcode/DerivedData`). You empty them, you don't put them to sleep |
+| **Safety** | `safe` (regenerable) or `caution` (check first) |

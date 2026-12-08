@@ -4,7 +4,7 @@ import { mockOverview } from "./mock";
 
 export type Safety = "safe" | "caution";
 
-/** A folder a dev tool left behind (node_modules, target, a cache…). */
+/** A Leftover: a folder a dev tool left behind (node_modules, target, a cache…). */
 export interface Finding {
   path: string;
   kind: "project" | "cache";
@@ -105,7 +105,7 @@ export async function sleepProject(p: Project, permanent: boolean): Promise<Slee
 
 export async function wakeProject(root: string, onLine: (line: string) => void): Promise<void> {
   if (!inTauri) {
-    for (const l of ["$ pnpm install  (" + root + ")", "Lockfile is up to date", "Packages: +1243", "Done in 14.2s"]) {
+    for (const l of ["$ pnpm install  (" + root + ")", "Lockfile is up to date, resolution step is skipped", "Packages: +1243", "Done in 14.2s"]) {
       await wait(350);
       onLine(l);
     }

@@ -3,7 +3,7 @@ use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-/// A project that holds Dépouilles: a git repository, or else the folder right above them.
+/// A project that holds Leftovers: a git repository, or else the folder right above them.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Project {
@@ -18,7 +18,7 @@ pub struct Project {
     pub total_bytes: u64,
 }
 
-/// Group project Dépouilles by project, biggest sleeper first (inactive the longest × heaviest is
+/// Group project Leftovers by project, biggest sleeper first (inactive the longest × heaviest is
 /// left to the UI; here: most bytes first). Cache findings are left out.
 pub fn group_projects(findings: &[Finding], scan_root: &Path) -> Vec<Project> {
     let mut by_root: BTreeMap<PathBuf, Vec<Finding>> = BTreeMap::new();

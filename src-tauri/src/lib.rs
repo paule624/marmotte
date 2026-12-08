@@ -1,7 +1,7 @@
 //! Tauri shell: exposes marmotte-core to the web UI. No logic lives here.
 
 use marmotte_core::{
-    CleanMode, CleanOutcome, Dormitory, Finding, Project, Rules, ScanOptions, SleepRecord,
+    Burrow, CleanMode, CleanOutcome, Finding, Project, Rules, ScanOptions, SleepRecord,
     WakeCommand, clean, group_projects, scan_caches, scan_projects, sleep, wake, wake_plan,
 };
 use serde::Serialize;
@@ -26,9 +26,9 @@ struct Overview {
     dirs_visited: u64,
 }
 
-fn dormitory(app: &AppHandle) -> Result<Dormitory, String> {
+fn burrowitory(app: &AppHandle) -> Result<Burrow, String> {
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    Ok(Dormitory::load(&dir.join("dortoir.toml")))
+    Ok(Burrow::load(&dir.join("burrow.toml")))
 }
 
 fn mode(permanent: bool) -> CleanMode {
@@ -52,7 +52,7 @@ fn default_root() -> Option<String> {
 /// Emits `scan-progress` with the number of folders visited.
 #[tauri::command]
 async fn scan(app: AppHandle, root: String) -> Result<Overview, String> {
-    let mut dorm = dormitory(&app)?;
+    let mut burrow = burrowitory(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let rules = Rules::builtin();
         let root = PathBuf::from(root);
@@ -62,11 +62,12 @@ async fn scan(app: AppHandle, root: String) -> Result<Overview, String> {
         let projects = group_projects(&report.findings, &root);
 
         // A sleeping project that has its folders back was woken by hand: forget it.
-        let before = dorm.records.len();
-        dorm.records
+        let before = burrow.records.len();
+        burrow
+            .records
             .retain(|r| !projects.iter().any(|p| p.root == r.project) && r.project.exists());
-        if dorm.records.len() != before {
-            dorm.save()?;
+        if burrow.records.len() != before {
+            burrow.save()?;
         }
 
         Ok(Overview {
@@ -77,7 +78,7 @@ async fn scan(app: AppHandle, root: String) -> Result<Overview, String> {
                     project: p,
                 })
                 .collect(),
-            sleeping: dorm.records,
+            sleeping: burrow.records,
             caches: scan_caches(&rules).findings,
             dirs_visited: report.dirs_visited,
             root,
@@ -94,7 +95,7 @@ async fn sleep_project(
     root: String,
     permanent: bool,
 ) -> Result<SleepRecord, String> {
-    let mut dorm = dormitory(&app)?;
+    let mut burrow = burrowitory(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let rules = Rules::builtin();
         let root = PathBuf::from(root);
@@ -103,8 +104,8 @@ async fn sleep_project(
         let project = group_projects(&report.findings, parent)
             .into_iter()
             .find(|p| p.root == root)
-            .ok_or("plus rien à endormir dans ce projet")?;
-        sleep(&rules, &mut dorm, &project, mode(permanent))
+            .ok_or("nothing left to put to sleep in this project")?;
+        sleep(&rules, &mut burrow, &project, mode(permanent))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -113,9 +114,9 @@ async fn sleep_project(
 /// Run the project's wake commands. Emits `wake-log` with each output line.
 #[tauri::command]
 async fn wake_project(app: AppHandle, root: String) -> Result<(), String> {
-    let mut dorm = dormitory(&app)?;
+    let mut burrow = burrowitory(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
-        wake(&mut dorm, Path::new(&root), |line| {
+        wake(&mut burrow, Path::new(&root), |line| {
             let _ = app.emit("wake-log", line.to_string());
         })
     })

@@ -1,31 +1,31 @@
-# Recettes
+# Recipes
 
-Chaque fichier `.toml` de ce dossier décrit des **Dépouilles** : ce que les outils de dev laissent sur le disque, qu'on peut régénérer, et comment Marmotte les réveille. C'est la partie la plus simple à enrichir : une PR qui ajoute une recette n'a pas besoin de toucher au Rust ni au front.
+Each `.toml` file in this folder describes **Leftovers**: what dev tools leave on disk, that can be regenerated, and how Marmotte wakes them up. It's the easiest part to extend: a PR that adds a recipe doesn't touch Rust or the UI.
 
-Les recettes sont embarquées dans le binaire à la compilation (`crates/marmotte-core/src/rules.rs`).
+Recipes are embedded in the binary at compile time (`crates/marmotte-core/src/rules.rs`).
 
-## Dépouille de projet (`[[project]]`)
+## Project Leftover (`[[project]]`)
 
-Un dossier trouvé **dans un projet**, reconnu par son nom et par un fichier témoin à côté de lui.
+A folder found **inside a project**, recognised by its name and by a marker file.
 
 ```toml
 [[project]]
-id = "node_modules"            # unique, kebab ou snake case
-name = "node_modules"          # affiché dans l'app
+id = "node_modules"            # unique
+name = "node_modules"          # shown in the app
 ecosystem = "JavaScript"
-dir = "node_modules"           # nom exact du dossier
-markers = ["package.json"]     # au moins un de ces fichiers dans le dossier parent ("*.csproj" accepté)
-inner_markers = []             # ou : au moins un de ces fichiers DANS le dossier (ex. pyvenv.cfg)
-safety = "safe"                # safe = régénérable ; caution = peut contenir des choses utiles
-wake = [                       # comment réveiller : la première étape dont le fichier `if` existe
-  { if = "pnpm-lock.yaml", run = "pnpm install" },   # `if` cherché jusqu'à la racine du projet ;
-  { run = "npm install" },                           # la commande tourne là où il est trouvé
-]                              # wake = [] : se reconstruit tout seul au prochain build
+dir = "node_modules"           # exact folder name
+markers = ["package.json"]     # at least one of these files in the parent folder ("*.csproj" works)
+inner_markers = []             # or: at least one of these files INSIDE the folder (e.g. pyvenv.cfg)
+safety = "safe"                # safe = regenerable; caution = may hold something worth keeping
+wake = [                       # how to wake it: the first step whose `if` file exists
+  { if = "pnpm-lock.yaml", run = "pnpm install" },   # `if` is looked up to the project root;
+  { run = "npm install" },                           # the command runs where it was found
+]                              # wake = []: rebuilds itself on the next build
 ```
 
-## Cache partagé (`[[cache]]`)
+## Shared cache (`[[cache]]`)
 
-Un dossier à un emplacement connu, par système.
+A folder at a known location, per OS. It goes to the Pantry.
 
 ```toml
 [[cache]]
@@ -33,14 +33,14 @@ id = "xcode-derived-data"
 name = "Xcode DerivedData"
 ecosystem = "Apple"
 paths = ["~/Library/Developer/Xcode/DerivedData"]
-os = ["macos"]                 # macos, linux, android, windows ; vide = partout
+os = ["macos"]                 # macos, linux, android, windows; empty = everywhere
 safety = "safe"
-regenerate = "Rebuild dans Xcode"
+regenerate = "Rebuilt by Xcode"
 ```
 
-## Règles d'une bonne recette
+## What makes a good recipe
 
-- Ne cibler que ce qui se **régénère** (build, dépendances, caches). Jamais du code ou des données utilisateur.
-- Si un doute existe, `safety = "caution"` : l'app ne la coche pas par défaut.
-- Toujours un témoin (`markers` ou `inner_markers`) pour les noms génériques comme `build` ou `target`.
-- Ajouter un cas dans `crates/marmotte-core/tests/` si la recette a un piège.
+- Only target what **regenerates** (builds, dependencies, caches). Never code or user data.
+- When in doubt, `safety = "caution"`.
+- Always a marker (`markers` or `inner_markers`) for generic names like `build` or `target`.
+- Add a case in `crates/marmotte-core/tests/` if the recipe has a trap.

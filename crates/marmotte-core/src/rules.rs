@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-/// Built-in Recettes, embedded at compile time. Add a file here when you add one to `/rules`.
+/// Built-in Recipes, embedded at compile time. Add a file here when you add one to `/rules`.
 const BUILTIN: &[&str] = &[
     include_str!("../../../rules/projects.toml"),
     include_str!("../../../rules/caches.toml"),
@@ -32,11 +32,11 @@ pub struct ProjectRule {
     pub wake: Vec<WakeStep>,
 }
 
-/// One way to bring a Dépouille back. The first step whose `if` file exists wins.
+/// One way to bring a Leftover back. The first step whose `if` file exists wins.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WakeStep {
-    /// A file looked up from the Dépouille's folder up to the project root (e.g. a lockfile).
-    /// The command runs where it is found. No `if`: always applies, runs next to the Dépouille.
+    /// A file looked up from the Leftover's folder up to the project root (e.g. a lockfile).
+    /// The command runs where it is found. No `if`: always applies, runs next to the Leftover.
     #[serde(default, rename = "if")]
     pub if_file: Option<String>,
     pub run: String,
@@ -64,14 +64,14 @@ pub struct Rules {
 
 #[derive(Debug, thiserror::Error)]
 pub enum RulesError {
-    #[error("recette invalide : {0}")]
+    #[error("invalid recipe: {0}")]
     Parse(#[from] toml::de::Error),
-    #[error("identifiant de recette en double : {0}")]
+    #[error("duplicate recipe id: {0}")]
     DuplicateId(String),
 }
 
 impl Rules {
-    /// The Recettes shipped with Marmotte.
+    /// The Recipes shipped with Marmotte.
     pub fn builtin() -> Self {
         Self::from_sources(BUILTIN).expect("built-in rules must be valid (checked by tests)")
     }

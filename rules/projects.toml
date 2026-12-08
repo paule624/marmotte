@@ -1,6 +1,6 @@
-# Ce que les projets laissent derrière eux. Voir rules/README.md.
-# `wake` : comment réveiller le projet. La première étape dont le fichier `if` existe est lancée.
-# `wake = []` : rien à lancer, ça se reconstruit au prochain build.
+# What projects leave behind. See rules/README.md.
+# `wake`: how to wake the project up. The first step whose `if` file exists is run.
+# `wake = []`: nothing to run, it rebuilds on the next build.
 
 # --- JavaScript / TypeScript ---
 [[project]]
@@ -85,7 +85,7 @@ wake = []
 # --- Python ---
 [[project]]
 id = "python-venv"
-name = "Environnement virtuel Python"
+name = "Python virtualenv (.venv)"
 ecosystem = "Python"
 dir = ".venv"
 inner_markers = ["pyvenv.cfg"]
@@ -99,7 +99,7 @@ wake = [
 
 [[project]]
 id = "python-venv-plain"
-name = "Environnement virtuel Python (venv)"
+name = "Python virtualenv (venv)"
 ecosystem = "Python"
 dir = "venv"
 inner_markers = ["pyvenv.cfg"]

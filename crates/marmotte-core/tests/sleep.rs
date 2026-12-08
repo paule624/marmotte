@@ -49,32 +49,32 @@ fn sleep_then_wake_round_trip() {
     let report = scan_projects(&rules, tmp.path(), &ScanOptions::default(), |_| {});
     let project = &group_projects(&report.findings, tmp.path())[0];
 
-    let store = tmp.path().join("data/dortoir.toml");
-    let mut dorm = Dormitory::load(&store);
-    let record = sleep(&rules, &mut dorm, project, CleanMode::Delete).unwrap();
+    let store = tmp.path().join("data/burrow.toml");
+    let mut burrow = Burrow::load(&store);
+    let record = sleep(&rules, &mut burrow, project, CleanMode::Delete).unwrap();
     assert!(!proj.join("node_modules").exists());
     assert!(record.freed_bytes > 0);
     assert_eq!(record.wake[0].run, "npm install");
 
     // Survives a restart.
-    let mut dorm = Dormitory::load(&store);
-    assert!(dorm.get(&proj).is_some());
+    let mut burrow = Burrow::load(&store);
+    assert!(burrow.get(&proj).is_some());
 
     // Swap the real command for one that works offline, then wake.
-    dorm.records[0].wake[0].run = "mkdir node_modules && echo réveillé".into();
+    burrow.records[0].wake[0].run = "mkdir node_modules && echo awake".into();
     let mut lines = Vec::new();
-    wake(&mut dorm, &proj, |l| lines.push(l.to_string())).unwrap();
+    wake(&mut burrow, &proj, |l| lines.push(l.to_string())).unwrap();
     assert!(proj.join("node_modules").exists());
-    assert!(lines.iter().any(|l| l == "réveillé"));
-    assert!(Dormitory::load(&store).get(&proj).is_none());
+    assert!(lines.iter().any(|l| l == "awake"));
+    assert!(Burrow::load(&store).get(&proj).is_none());
 }
 
 #[test]
 fn a_failed_wake_keeps_the_project_asleep() {
     let tmp = tempfile::tempdir().unwrap();
-    let store = tmp.path().join("dortoir.toml");
-    let mut dorm = Dormitory::load(&store);
-    dorm.records.push(SleepRecord {
+    let store = tmp.path().join("burrow.toml");
+    let mut burrow = Burrow::load(&store);
+    burrow.records.push(SleepRecord {
         project: tmp.path().to_path_buf(),
         name: "x".into(),
         ecosystems: vec![],
@@ -86,6 +86,6 @@ fn a_failed_wake_keeps_the_project_asleep() {
             run: "exit 3".into(),
         }],
     });
-    assert!(wake(&mut dorm, tmp.path(), |_| {}).is_err());
-    assert!(dorm.get(tmp.path()).is_some());
+    assert!(wake(&mut burrow, tmp.path(), |_| {}).is_err());
+    assert!(burrow.get(tmp.path()).is_some());
 }

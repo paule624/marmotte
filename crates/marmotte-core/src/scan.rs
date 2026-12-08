@@ -13,7 +13,7 @@ pub enum FindingKind {
     Cache,
 }
 
-/// One Dépouille: a folder that can be removed and regenerated.
+/// One Leftover: a folder that can be removed and regenerated.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Finding {
@@ -43,7 +43,7 @@ pub struct ScanReport {
 
 #[derive(Debug, Clone)]
 pub struct ScanOptions {
-    /// Folder names never entered (besides matched Dépouilles).
+    /// Folder names never entered (besides matched Leftovers).
     pub skip_dirs: Vec<String>,
     pub max_depth: usize,
 }
@@ -61,7 +61,7 @@ impl Default for ScanOptions {
     }
 }
 
-/// Walk `root` and return every project Dépouille under it. `progress` is called with the
+/// Walk `root` and return every project Leftover under it. `progress` is called with the
 /// number of folders visited so far, every 500 folders.
 pub fn scan_projects(
     rules: &Rules,
@@ -116,7 +116,7 @@ pub fn scan_projects(
                     .wake
                     .last()
                     .map(|w| w.run.clone())
-                    .unwrap_or_else(|| "Se reconstruit au prochain build".into()),
+                    .unwrap_or_else(|| "Rebuilds on the next build".into()),
                 project,
             }
         })
