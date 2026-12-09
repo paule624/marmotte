@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  cleanCaches, defaultRoot, emptyDocker, findDuplicates, history, planSleep, removeDuplicate, removeToolchain, inTauri, scan, sleepProject, wakeProject,
+  cleanCaches, defaultRoot, emptyDocker, findDuplicates, history, planSleep, removeDuplicate, removeToolchain, inTauri, scan, sleepProject, undoSleep, wakeProject,
   type DuplicateGroup, type DuplicateReport, type HistorySummary, type Overview, type SleepPlan, type Project, type SleepRecord,
 } from "./api";
 import { autoSleepStep, loadPending, savePending, type AutoSleep, type Pending } from "./autosleep";
@@ -342,6 +342,21 @@ export default function App() {
     });
   }
 
+  /** Put the folders back from the Trash: instant, nothing to reinstall. */
+  function doUndo(r: SleepRecord) {
+    enqueue(r.project, async () => {
+      try {
+        await undoSleep(r.project);
+        setData((d) => d && { ...d, sleeping: d.sleeping.filter((x) => x.project !== r.project) });
+        setLog({ root: r.project, name: r.name, lines: [t().undone], done: true, record: r });
+        runScan();
+      } catch (e) {
+        setError(`${r.name}: ${msg(e)}`);
+        runScan();
+      }
+    });
+  }
+
   async function clearCache(path: string) {
     const [out] = await cleanCaches([path], permanent);
     if (out.ok) setData((d) => d && { ...d, caches: d.caches.filter((c) => c.path !== path) });
@@ -513,7 +528,7 @@ export default function App() {
         ) : tab === "asleep" ? (
           <>
             {sleeping.length > 0 && <p className="muted small">{t().trashHint}</p>}
-            <Burrow sleeping={[...sleeping].sort((a, b) => b.freedBytes - a.freedBytes)} waking={busy} queued={queued} onWake={setWakeAsk} onCancel={cancel} />
+            <Burrow sleeping={[...sleeping].sort((a, b) => b.freedBytes - a.freedBytes)} waking={busy} queued={queued} onWake={setWakeAsk} onCancel={cancel} onUndo={doUndo} />
           </>
         ) : tab === "history" ? (
           <History h={hist} />

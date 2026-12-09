@@ -13,6 +13,7 @@ export type { Overview, SleepPlan } from "./core/engine";
 export type { Safety } from "./core/rules";
 export type { Finding } from "./core/scan";
 export type { SleepRecord, SleptItem, WakeCommand } from "./core/sleep";
+export { canUndo } from "./core/sleep";
 export type { ToolchainItem } from "./core/toolchains";
 export type { DuplicateGroup, DuplicateReport } from "./core/duplicates";
 export type { HistoryEvent, HistorySummary } from "./core/history";
@@ -70,6 +71,7 @@ export async function sleepProject(p: Project, permanent: boolean, auto = false)
       freedBytes: p.totalBytes,
       removed: p.findings.map((f) => f.path),
       wake: p.wake,
+      trashed: p.findings.map((f) => ({ path: f.path, ticket: `/Users/demo/.Trash/${f.path.split("/").pop()}` })),
       items: [
         ...p.findings.map((f) => ({ kind: f.ruleName, label: f.path.slice(p.root.length + 1), sizeBytes: f.sizeBytes })),
         ...(p.docker?.images.map((i) => ({ kind: "Docker image", label: i.name, sizeBytes: i.sizeBytes })) ?? []),
@@ -88,6 +90,14 @@ export async function wakeProject(root: string, onLine: (line: string) => void):
     return;
   }
   return (await getEngine()).wakeProject(root, onLine);
+}
+
+export async function undoSleep(root: string): Promise<void> {
+  if (!inTauri) {
+    await wait(300);
+    return;
+  }
+  return (await getEngine()).undoSleep(root);
 }
 
 export async function cleanCaches(paths: string[], permanent: boolean): Promise<CleanOutcome[]> {
