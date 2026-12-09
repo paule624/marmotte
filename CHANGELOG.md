@@ -2,7 +2,7 @@
 
 All notable changes to Marmotte. Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 0.6.0 — 2026-12-09
 
 ### Added
 - **Windows**: an installer in every release, with automatic updates. Folders go to the Recycle Bin and can be restored from Marmotte; caches are looked up in `AppData`; wake-up commands run in PowerShell.
