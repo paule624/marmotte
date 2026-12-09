@@ -1,0 +1,38 @@
+name: Marmotte touched something it shouldn't have
+description: A folder offered for sleep or removed that was not regenerable, or a wake-up that failed. The worst bug there is.
+labels: ["false positive", "bug"]
+body:
+  - type: input
+    id: path
+    attributes:
+      label: Path
+      description: The folder Marmotte offered or removed.
+      placeholder: ~/dev/my-app/build
+    validations:
+      required: true
+  - type: textarea
+    id: parent
+    attributes:
+      label: What the parent folder contains
+      description: Output of `ls -la` on the parent folder.
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: recipe
+    attributes:
+      label: Recipe
+      description: The label Marmotte showed (for example "Gradle (build)").
+  - type: textarea
+    id: wake
+    attributes:
+      label: Wake-up output
+      description: If a wake-up failed, paste what it printed.
+      render: shell
+  - type: input
+    id: version
+    attributes:
+      label: Marmotte version and system
+      placeholder: 0.2.0, macOS 15.2, Apple chip
+    validations:
+      required: true
