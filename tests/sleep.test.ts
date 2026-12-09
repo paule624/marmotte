@@ -60,7 +60,7 @@ test("a failed wake keeps the project asleep", async () => {
   const burrow = await Burrow.open(sys, join(root, "burrow.toml"));
   burrow.records.push({
     project: root, name: "x", ecosystems: [], sleptAt: 0, freedBytes: 1, removed: [],
-    wake: [{ cwd: root, run: "exit 3" }], items: [],
+    wake: [{ cwd: root, run: "exit 3" }], items: [], trashed: [],
   });
   await expect(wake(sys, burrow, root, () => {})).rejects.toThrow(/failed/);
   expect(burrow.get(root)).toBeDefined();
