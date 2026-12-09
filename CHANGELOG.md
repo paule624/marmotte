@@ -10,6 +10,9 @@ All notable changes to Marmotte. Versions follow [semantic versioning](https://s
 ### Changed
 - A new version is announced by a notification and at the top of the menu bar menu, where it installs in one click; Marmotte looks for one every 6 hours, not only at launch.
 
+### Fixed
+- "The signature verification failed" when installing an update: publishing a release no longer rebuilds its files, and Marmotte checks again right before installing.
+
 ## 0.4.0 — 2026-12-09
 
 ### Added
