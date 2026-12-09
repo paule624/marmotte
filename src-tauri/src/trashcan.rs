@@ -54,13 +54,23 @@ pub fn restore(ticket: &str, to: &Path) -> Result<(), String> {
     trash::os_limited::restore_all([item]).map_err(|e| e.to_string())
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows", target_os = "freebsd")))]
+#[cfg(not(any(
+    target_os = "macos",
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "freebsd"
+)))]
 pub fn trash(path: &Path) -> Result<Option<String>, String> {
     let _ = path;
     Err("no Trash on this system".into())
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows", target_os = "freebsd")))]
+#[cfg(not(any(
+    target_os = "macos",
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "freebsd"
+)))]
 pub fn restore(ticket: &str, to: &Path) -> Result<(), String> {
     let _ = (ticket, to);
     Err("no Trash on this system".into())
