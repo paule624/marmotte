@@ -290,11 +290,33 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> 
         .expect("a blocking task panicked")
 }
 
+#[cfg(desktop)]
+mod tray;
+
+/// The tray menu's text: what the last scan found, and the items in the app's language.
+/// Does nothing where there is no tray (Android).
+#[tauri::command]
+#[allow(unused_variables)]
+fn set_tray_text(app: tauri::AppHandle, status: String, open: String, quit: String) {
+    #[cfg(desktop)]
+    tray::set_text(&app, &status, &open, &quit);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init());
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(tauri_plugin_autostart::Builder::new().build())
+        .setup(|app| {
+            tray::create(app.handle())?;
+            Ok(())
+        })
+        .on_window_event(tray::on_window_event);
+    builder
         .invoke_handler(tauri::generate_handler![
             sys_info,
             sys_list,
@@ -305,8 +327,17 @@ pub fn run() {
             sys_dir_size,
             sys_hash,
             sys_remove,
-            sys_run
+            sys_run,
+            set_tray_text
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            // macOS: clicking the Dock icon brings the hidden window back.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                tray::show(app);
+            }
+            let _ = (app, event);
+        });
 }

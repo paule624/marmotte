@@ -10,11 +10,14 @@ import { bytes, daysAgo, msg, num } from "./format";
 import { t } from "./i18n";
 import { Marmot } from "./Marmot";
 import { Pantry } from "./Pantry";
+import { launchAtLogin, newlyReady, notify, setLaunchAtLogin, setTrayText } from "./desktop";
 import { loadPrefs, matches, savePrefs } from "./prefs";
 import { ProjectCard } from "./ProjectCard";
 import "./App.css";
 
 const thresholds = [30, 90, 180];
+/** While the app sits in the menu bar, it looks again this often. */
+const RESCAN_EVERY_MS = 6 * 60 * 60 * 1000;
 type Tab = "awake" | "asleep" | "pantry" | "dups";
 type Log = { root: string; name: string; lines: string[]; error?: string; done?: boolean };
 
@@ -29,6 +32,8 @@ export default function App() {
   const [permanent, setPermanent] = useState(prefs.permanent);
   const [keepAwake, setKeepAwake] = useState<Set<string>>(new Set(prefs.keepAwake));
   const [query, setQuery] = useState("");
+  /** Launch at login: null where the platform can't do it (or in the browser demo). */
+  const [atLogin, setAtLogin] = useState<boolean | null>(null);
   /** The project being put to sleep or woken up right now. */
   const [busy, setBusy] = useState<string | null>(null);
   /** Projects waiting their turn: one sleeps or wakes at a time, the others wait in line. */
@@ -54,6 +59,19 @@ export default function App() {
     savePrefs({ root: data?.root ?? prefs.root, threshold, sortBy, permanent, keepAwake: [...keepAwake] });
   }, [data?.root, prefs.root, threshold, sortBy, permanent, keepAwake]);
 
+  useEffect(() => {
+    launchAtLogin().then(setAtLogin);
+  }, []);
+
+  async function toggleLaunchAtLogin(on: boolean) {
+    try {
+      await setLaunchAtLogin(on);
+      setAtLogin(on);
+    } catch (e) {
+      setError(msg(e));
+    }
+  }
+
   function toggleKeepAwake(root: string) {
     setKeepAwake((s) => {
       const n = new Set(s);
@@ -72,8 +90,38 @@ export default function App() {
     [data, sortBy],
   );
   const ready = projects.filter(isReady);
-  const shown = query ? projects.filter((p) => matches(query, [p.name, p.root, ...p.ecosystems])) : projects;
   const readyBytes = ready.reduce((s, p) => s + p.totalBytes, 0);
+  // The menu bar says what the last scan found.
+  useEffect(() => {
+    if (!data) return;
+    setTrayText(ready.length ? t().trayReady(ready.length, bytes(readyBytes)) : t().trayNothing, t().trayOpen, t().trayQuit);
+  }, [data, ready.length, readyBytes]);
+
+  // After each scan, announce projects that just became ready (not when the user is looking at the window).
+  useEffect(() => {
+    if (!data) return;
+    const fresh = newlyReady(ready.map((p) => p.root));
+    if (fresh.length && !document.hasFocus()) {
+      const freshBytes = ready.filter((p) => fresh.includes(p.root)).reduce((s, p) => s + p.totalBytes, 0);
+      notify(t().notifyTitle(fresh.length), t().notifyBody(bytes(freshBytes)));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
+  // Look again every few hours while the app sits in the menu bar, unless something is going on.
+  const idle = useRef(true);
+  idle.current = scanning == null && busy == null && queued.size === 0 && !confirm;
+  useEffect(() => {
+    if (!inTauri || !data?.root) return;
+    const folder = data.root;
+    const timer = setInterval(() => {
+      if (idle.current) runScan(folder);
+    }, RESCAN_EVERY_MS);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data?.root]);
+
+  const shown = query ? projects.filter((p) => matches(query, [p.name, p.root, ...p.ecosystems])) : projects;
   const sleeping = data?.sleeping ?? [];
   const freedBytes = sleeping.reduce((s, r) => s + r.freedBytes, 0);
   const pantryBytes =
@@ -333,6 +381,9 @@ export default function App() {
       {data && (
         <footer className="bottom small muted">
           <label><input type="checkbox" checked={permanent} onChange={(e) => setPermanent(e.target.checked)} /> {t().permanent}</label>
+          {atLogin != null && (
+            <label><input type="checkbox" checked={atLogin} onChange={(e) => toggleLaunchAtLogin(e.target.checked)} /> {t().launchAtLogin}</label>
+          )}
           <span>{t().scanned(num(data.dirsVisited))}</span>
         </footer>
       )}
