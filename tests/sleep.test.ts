@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { Engine } from "../src/core/engine";
 import { groupProjects } from "../src/core/projects";
 import { scanProjects } from "../src/core/scan";
-import { Burrow, sleep, wake, wakePlan } from "../src/core/sleep";
+import { Burrow, canUndo, purgeTrash, sleep, undoUntil, wake, wakePlan } from "../src/core/sleep";
 import { sandbox, touch } from "./helpers";
 
 test("groups a monorepo under its git root and plans one install", async () => {
@@ -151,4 +151,32 @@ test("undo refuses a sleep deleted for good, and keeps what could not come back"
   await engine.overview([join(root, "dev")]);
   await engine.sleepProject(other, true);
   await expect(engine.undoSleep(other)).rejects.toThrow(/can't be undone/);
+});
+
+test("the Trash is emptied of Marmotte's folders after N days, and only of those", async () => {
+  const { root, sys } = sandbox();
+  const proj = join(root, "dev/app");
+  touch(join(proj, "package.json"), 10);
+  touch(join(proj, "node_modules/x.js"), 10_000);
+  const engine = new Engine({ ...sys, run: async () => ({ ok: true, output: "" }) });
+  await engine.overview([join(root, "dev")]);
+
+  const rec = await engine.sleepProject(proj, false);
+  const ticket = rec.trashed[0].ticket;
+  const until = undoUntil(rec, 30)!;
+  expect(until).toBe(rec.trashed[0].at! + 30 * 86400);
+  expect(undoUntil(rec, 0)).toBeNull();
+  expect(existsSync(ticket)).toBe(true);
+
+  const burrow = await engine.burrow();
+  // Too soon, or "never": nothing goes.
+  expect(await purgeTrash(sys, burrow, 30, until - 60)).toBe(0);
+  expect(await purgeTrash(sys, burrow, 0, until + 1e9)).toBe(0);
+  expect(existsSync(ticket)).toBe(true);
+
+  expect(await purgeTrash(sys, burrow, 30, until)).toBe(1);
+  expect(existsSync(ticket)).toBe(false);
+  const left = (await engine.burrow()).get(proj)!;
+  expect(left.trashed).toEqual([]);
+  expect(canUndo(left)).toBe(false); // Still asleep, can still be woken up.
 });
