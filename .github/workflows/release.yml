@@ -12,7 +12,26 @@ permissions:
   contents: write
 
 jobs:
+  # A build replaces the files of the release it targets. Start each run from a fresh draft (its
+  # tag then points at this commit), and never touch a published release: apps may already have
+  # read its signatures.
+  prepare:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="v$(jq -r .version src-tauri/tauri.conf.json)"
+          draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          case "$draft" in
+            none) echo "No release $tag yet." ;;
+            true) gh release delete "$tag" --yes && echo "Deleted the old draft $tag." ;;
+            *) echo "::error::$tag is already published. Bump the version first."; exit 1 ;;
+          esac
+
   build:
+    needs: prepare
     strategy:
       fail-fast: false
       matrix:
