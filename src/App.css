@@ -120,3 +120,8 @@ main { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: 24px 28
 .modal .size { font-variant-numeric: tabular-nums; font-weight: 600; }
 .modal .warn { color: #a5481f; }
 .modal footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px; }
+.sortbar .search { padding: 5px 10px; border: 1px solid #dcd8d0; border-radius: 8px; font: inherit; min-width: 220px; background: var(--card); color: var(--ink); }
+.sortbar .spacer { flex: 1; }
+.card .pin { background: transparent; color: var(--muted); padding: 2px 6px; font-size: 16px; line-height: 1; border-radius: 6px; }
+.card .pin:hover { background: #0000000d; }
+.card .pin.on { color: #d99a1e; }
