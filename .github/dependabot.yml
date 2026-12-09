@@ -13,6 +13,8 @@ updates:
     target-branch: develop
     schedule: { interval: monthly }
     groups: { npm: { patterns: ["*"], update-types: [minor, patch] } }
+    # TypeScript 7 is the native (Go) rewrite: a migration of its own, not a monthly bump.
+    ignore: [{ dependency-name: "typescript", update-types: ["version-update:semver-major"] }]
   - package-ecosystem: cargo
     directory: /
     target-branch: develop

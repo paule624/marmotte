@@ -40,6 +40,40 @@ export interface TrashedFolder {
   path: string;
   /** What `Sys.restore` needs to put it back. */
   ticket: string;
+  /** When it went to the Trash, seconds. Missing before v0.5: the record's `sleptAt`. */
+  at?: number;
+}
+
+/** Until when this sleep can be undone, given that Marmotte empties its Trash after `days`. */
+export const undoUntil = (r: SleepRecord, days: number): number | null =>
+  r.trashed.length && days > 0 ? Math.min(...r.trashed.map((t) => t.at ?? r.sleptAt)) + days * 86400 : null;
+
+/**
+ * Delete for good what this Burrow put in the Trash more than `days` ago: the space only comes
+ * back once the Trash is emptied. Those sleeps can no longer be undone, only woken up.
+ * Returns how many folders went.
+ */
+export async function purgeTrash(sys: Sys, burrow: Burrow, days: number, at = now()): Promise<number> {
+  if (!(days > 0)) return 0; // 0 means never.
+  let purged = 0;
+  for (const r of burrow.records) {
+    const keep: TrashedFolder[] = [];
+    for (const t of r.trashed) {
+      if (at - (t.at ?? r.sleptAt) < days * 86400) {
+        keep.push(t);
+        continue;
+      }
+      try {
+        await sys.purge(t.ticket);
+        purged++;
+      } catch {
+        keep.push(t); // Try again next time.
+      }
+    }
+    r.trashed = keep;
+  }
+  if (purged) await burrow.save();
+  return purged;
 }
 
 /** True when every folder of this sleep is in the Trash and Marmotte knows where. */
@@ -72,7 +106,7 @@ export class Burrow {
         removed: r.removed ?? [],
         wake: r.wake ?? [],
         items: (r.items ?? []).map((i) => ({ ...i, sizeBytes: Number(i.sizeBytes) })),
-        trashed: (r.trashed ?? []).map((t) => ({ path: String(t.path), ticket: String(t.ticket) })),
+        trashed: (r.trashed ?? []).map((t) => ({ path: String(t.path), ticket: String(t.ticket), ...(t.at ? { at: Number(t.at) } : {}) })),
       }));
     } catch {
       // An unreadable file is treated as empty, as before.
@@ -135,7 +169,8 @@ export async function sleep(
   const label = (p: string) => `${project.name} · ${path.relative(project.root, p).split("/").join(" › ")}`;
   const outcomes = await clean(sys, project.findings.map((f) => f.path), permanent, rules, label);
   const removed = outcomes.filter((o) => o.ok).map((o) => o.path);
-  const trashed = outcomes.flatMap((o) => (o.ok && o.trashed ? [{ path: o.path, ticket: o.trashed }] : []));
+  const trashedAt = now();
+  const trashed = outcomes.flatMap((o) => (o.ok && o.trashed ? [{ path: o.path, ticket: o.trashed, at: trashedAt }] : []));
   const errors = outcomes.flatMap((o) => (o.error ? [o.error] : []));
 
   const items: SleptItem[] = project.findings

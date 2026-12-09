@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  cleanCaches, defaultRoot, emptyDocker, findDuplicates, history, planSleep, removeDuplicate, removeToolchain, inTauri, scan, sleepProject, undoSleep, wakeProject,
+  cleanCaches, defaultRoot, emptyDocker, findDuplicates, history, planSleep, removeDuplicate, removeToolchain, inTauri, purgeTrash, scan, sleepingNow, sleepProject, undoSleep, wakeProject,
   type DuplicateGroup, type DuplicateReport, type HistorySummary, type Overview, type SleepPlan, type Project, type SleepRecord,
 } from "./api";
 import { autoSleepStep, loadPending, savePending, type AutoSleep, type Pending } from "./autosleep";
@@ -48,6 +48,7 @@ export default function App() {
   const [hist, setHist] = useState<HistorySummary | null>(null);
   const refreshHistory = () => history().then(setHist).catch(() => {});
   const [autoSleep, setAutoSleep] = useState<AutoSleep>(prefs.autoSleep);
+  const [trashDays, setTrashDays] = useState(prefs.trashDays);
   /** Projects announced for automatic sleep, and when. */
   const [pending, setPending] = useState<Pending>(loadPending);
   /** Launch at login: null where the platform can't do it (or in the browser demo). */
@@ -78,13 +79,42 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    savePrefs({ roots, ignore, scanned: prefs.scanned || data != null, threshold, sortBy, permanent, keepAwake: [...keepAwake], autoSleep });
-  }, [roots, ignore, data, prefs.scanned, threshold, sortBy, permanent, keepAwake, autoSleep]);
+    savePrefs({ roots, ignore, scanned: prefs.scanned || data != null, threshold, sortBy, permanent, keepAwake: [...keepAwake], autoSleep, trashDays });
+  }, [roots, ignore, data, prefs.scanned, threshold, sortBy, permanent, keepAwake, autoSleep, trashDays]);
+
+  // The space a sleep frees only comes back once the Trash is emptied: Marmotte empties its own
+  // folders after `trashDays`, at launch and every 6 hours. Until then, a sleep can be undone.
+  useEffect(() => {
+    if (!trashDays || !inTauri) return;
+    const run = () =>
+      purgeTrash(trashDays)
+        .then(async (n) => {
+          if (!n) return;
+          const sleeping = await sleepingNow();
+          setData((d) => d && { ...d, sleeping });
+        })
+        .catch(() => {});
+    run();
+    const timer = setInterval(run, 6 * 3600 * 1000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trashDays]);
 
   useEffect(() => {
     launchAtLogin().then(setAtLogin);
-    checkUpdate().then(setUpdate);
+    // Marmotte lives in the menu bar for days: look for updates again every 6 hours.
+    const look = () => checkUpdate().then((u) => u && setUpdate(u));
+    look();
+    const timer = setInterval(look, 6 * 3600 * 1000);
+    return () => clearInterval(timer);
   }, []);
+
+  // The window may stay closed for days: say it once per version, in a notification too.
+  useEffect(() => {
+    if (!update || localStorage.getItem("marmotte.updateNotified") === update.version) return;
+    localStorage.setItem("marmotte.updateNotified", update.version);
+    notify(t().updateReady(update.version), t().updateHow);
+  }, [update]);
 
   async function installUpdate() {
     if (!update) return;
@@ -199,6 +229,10 @@ export default function App() {
     const busyName = busy ? (data.awake.find((p) => p.root === busy)?.name ?? sleeping.find((r) => r.project === busy)?.name ?? "") : "";
     const headline = ready.length ? t().trayReady(ready.length, bytes(readyBytes)) : t().trayNothing;
     const entries: TrayEntry[] = [
+      ...(update ? [
+        { kind: "item" as const, id: "update", text: installing ? t().updating : t().trayUpdate(update.version), enabled: !installing },
+        { kind: "separator" as const },
+      ] : []),
       { kind: "item", id: "status", text: headline, enabled: false },
       ...(busy ? [{ kind: "item" as const, id: "busy", text: t().trayBusy(busyName, queued.size), enabled: false }] : []),
       { kind: "separator" },
@@ -227,11 +261,12 @@ export default function App() {
     ];
     setTrayMenu(entries, headline);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, ready.length, readyBytes, busy, queued, pantryBytes, hist?.freedBytes, scanning == null, scannedAt, autoSleep, atLogin]);
+  }, [data, ready.length, readyBytes, busy, queued, pantryBytes, hist?.freedBytes, scanning == null, scannedAt, autoSleep, atLogin, update, installing != null]);
 
   // Clicks in the menu bar menu. A ref keeps the handler current without listening again.
   const trayHandler = useRef<(id: string) => void>(() => {});
   trayHandler.current = (id: string) => {
+    if (id === "update") return void installUpdate();
     if (!data) return;
     if (id === "scan") runScan();
     else if (id === "win:sleepAll") { setTab("awake"); askSleep(ready); }
@@ -528,7 +563,7 @@ export default function App() {
         ) : tab === "asleep" ? (
           <>
             {sleeping.length > 0 && <p className="muted small">{t().trashHint}</p>}
-            <Burrow sleeping={[...sleeping].sort((a, b) => b.freedBytes - a.freedBytes)} waking={busy} queued={queued} onWake={setWakeAsk} onCancel={cancel} onUndo={doUndo} />
+            <Burrow sleeping={[...sleeping].sort((a, b) => b.freedBytes - a.freedBytes)} waking={busy} queued={queued} onWake={setWakeAsk} onCancel={cancel} onUndo={doUndo} trashDays={trashDays} />
           </>
         ) : tab === "history" ? (
           <History h={hist} />
@@ -558,6 +593,15 @@ export default function App() {
               <input type="checkbox" checked={autoSleep.on} onChange={(e) => setAutoSleep((a) => ({ ...a, on: e.target.checked }))} /> {t().autoSleep}{" "}
               <select value={autoSleep.days} onChange={(e) => setAutoSleep((a) => ({ ...a, days: Number(e.target.value) }))}>
                 {[90, 180, 365].map((d) => <option key={d} value={d}>{t().months(d / 30)}</option>)}
+              </select>
+            </label>
+          )}
+          {inTauri && !permanent && (
+            <label>
+              {t().emptyTrash}{" "}
+              <select value={trashDays} onChange={(e) => setTrashDays(Number(e.target.value))}>
+                {[7, 30, 90].map((d) => <option key={d} value={d}>{t().afterDays(d)}</option>)}
+                <option value={0}>{t().never}</option>
               </select>
             </label>
           )}

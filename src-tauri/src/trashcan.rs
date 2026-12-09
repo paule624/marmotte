@@ -53,6 +53,28 @@ pub fn restore(ticket: &str, to: &Path) -> Result<(), String> {
     std::fs::rename(from, to).map_err(|e| e.to_string())
 }
 
+/// Delete for good what `trash` put in the Trash. Already gone (Trash emptied) is not an error.
+#[cfg(target_os = "macos")]
+pub fn purge(ticket: &str) -> Result<(), String> {
+    let p = Path::new(ticket);
+    // Only ever delete inside a Trash: a damaged ticket must not become `rm -rf` elsewhere.
+    let in_trash = p
+        .parent()
+        .and_then(|d| d.file_name())
+        .is_some_and(|n| n == ".Trash")
+        || p.ancestors()
+            .any(|a| a.file_name().is_some_and(|n| n == ".Trashes"));
+    if !in_trash {
+        return Err(format!("{ticket} is not in the Trash"));
+    }
+    match std::fs::symlink_metadata(p) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e.to_string()),
+        Ok(m) if m.is_dir() => std::fs::remove_dir_all(p).map_err(|e| e.to_string()),
+        Ok(_) => std::fs::remove_file(p).map_err(|e| e.to_string()),
+    }
+}
+
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "freebsd"))]
 pub fn trash(path: &Path, _label: Option<&str>) -> Result<Option<String>, String> {
     trash::delete(path).map_err(|e| e.to_string())?;
@@ -78,6 +100,18 @@ pub fn restore(ticket: &str, to: &Path) -> Result<(), String> {
     trash::os_limited::restore_all([item]).map_err(|e| e.to_string())
 }
 
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "freebsd"))]
+pub fn purge(ticket: &str) -> Result<(), String> {
+    let item = trash::os_limited::list()
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .find(|i| i.id.to_string_lossy() == ticket);
+    match item {
+        Some(i) => trash::os_limited::purge_all([i]).map_err(|e| e.to_string()),
+        None => Ok(()),
+    }
+}
+
 #[cfg(not(any(
     target_os = "macos",
     target_os = "linux",
@@ -98,4 +132,15 @@ pub fn trash(path: &Path, _label: Option<&str>) -> Result<Option<String>, String
 pub fn restore(ticket: &str, to: &Path) -> Result<(), String> {
     let _ = (ticket, to);
     Err("no Trash on this system".into())
+}
+
+#[cfg(not(any(
+    target_os = "macos",
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "freebsd"
+)))]
+pub fn purge(ticket: &str) -> Result<(), String> {
+    let _ = ticket;
+    Ok(())
 }

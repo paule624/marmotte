@@ -5,7 +5,7 @@ import { defaultDuplicateOptions, findDuplicates, removeDuplicate, type Duplicat
 import { dockerPantry, emptyDockerPantry, type DockerPantryItem } from "./docker";
 import { attachDocker, groupProjects, type Project } from "./projects";
 import { defaultScanOptions, distinctRoots, isIgnored, scanCaches, scanProjects, type Finding } from "./scan";
-import { Burrow, sleep, undoSleep, wake, wakePlan, type SleepRecord, type WakeCommand } from "./sleep";
+import { Burrow, purgeTrash, sleep, undoSleep, wake, wakePlan, type SleepRecord, type WakeCommand } from "./sleep";
 import { now, path, type Sys } from "./sys";
 import { removeToolchain, toolchains, type ToolchainItem } from "./toolchains";
 import { History, type EventKind, type HistorySummary } from "./history";
@@ -173,6 +173,11 @@ export class Engine {
   async undoSleep(root: string): Promise<void> {
     const rec = await undoSleep(this.sys, await this.burrow(), root);
     await this.log("wake", rec.name, rec.freedBytes);
+  }
+
+  /** Empty from the Trash what Marmotte put there more than `days` ago. */
+  async purgeTrash(days: number): Promise<number> {
+    return purgeTrash(this.sys, await this.burrow(), days);
   }
 
   async cleanCaches(paths: string[], permanent: boolean): Promise<CleanOutcome[]> {

@@ -79,6 +79,7 @@ export function nodeSys(home: string, dataDir: string, os = "linux"): Sys {
       await fs.rename(p, to);
       return to;
     },
+    purge: (ticket) => fs.rm(ticket, { recursive: true, force: true }),
     restore: async (ticket, to) => {
       if (await fs.lstat(to).catch(() => null)) throw new Error(`${to} already exists`);
       await fs.rename(ticket, to);
