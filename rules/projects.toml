@@ -162,7 +162,61 @@ markers = ["pom.xml"]
 safety = "safe"
 wake = []
 
+[[project]]
+id = "android-cxx"
+name = "Android NDK (.cxx)"
+ecosystem = "JVM / Android"
+dir = ".cxx"
+markers = ["build.gradle", "build.gradle.kts"]
+safety = "safe"
+wake = []
+
+[[project]]
+id = "android-external-native-build"
+name = "Android NDK (.externalNativeBuild)"
+ecosystem = "JVM / Android"
+dir = ".externalNativeBuild"
+markers = ["build.gradle", "build.gradle.kts"]
+safety = "safe"
+wake = []
+
+[[project]]
+id = "kotlin-project-cache"
+name = "Kotlin (.kotlin)"
+ecosystem = "JVM / Android"
+dir = ".kotlin"
+markers = ["build.gradle.kts", "settings.gradle.kts", "build.gradle", "settings.gradle"]
+safety = "safe"
+wake = []
+
 # --- Apple ---
+[[project]]
+id = "xcode-build"
+name = "Xcode (build)"
+ecosystem = "Apple"
+dir = "build"
+markers = ["*.xcodeproj", "*.xcworkspace"]
+safety = "safe"
+wake = []
+
+[[project]]
+id = "swiftpm-build"
+name = "Swift Package Manager (.build)"
+ecosystem = "Apple"
+dir = ".build"
+markers = ["Package.swift"]
+safety = "safe"
+wake = [{ run = "swift package resolve" }]
+
+[[project]]
+id = "carthage"
+name = "Carthage"
+ecosystem = "Apple"
+dir = "Carthage"
+markers = ["Cartfile"]
+safety = "safe"
+wake = [{ run = "carthage bootstrap --use-xcframeworks" }]
+
 [[project]]
 id = "cocoapods"
 name = "CocoaPods (Pods)"
@@ -191,7 +245,74 @@ markers = ["pubspec.yaml"]
 safety = "safe"
 wake = []
 
+# --- Game engines ---
+# Unity rebuilds these when it opens the project (the first open takes longer).
+[[project]]
+id = "unity-library"
+name = "Unity (Library)"
+ecosystem = "Unity"
+dir = "Library"
+markers = ["ProjectSettings"]
+inner_markers = ["ArtifactDB", "PackageCache", "SourceAssetDB"]
+safety = "safe"
+wake = []
+
+[[project]]
+id = "unity-temp"
+name = "Unity (Temp)"
+ecosystem = "Unity"
+dir = "Temp"
+markers = ["ProjectSettings"]
+safety = "safe"
+wake = []
+
+[[project]]
+id = "unity-obj"
+name = "Unity (obj)"
+ecosystem = "Unity"
+dir = "obj"
+markers = ["ProjectSettings"]
+safety = "safe"
+wake = []
+
+# Unreal rebuilds these on the next build or editor launch.
+[[project]]
+id = "unreal-intermediate"
+name = "Unreal (Intermediate)"
+ecosystem = "Unreal"
+dir = "Intermediate"
+markers = ["*.uproject"]
+safety = "safe"
+wake = []
+
+[[project]]
+id = "unreal-derived-data"
+name = "Unreal (DerivedDataCache)"
+ecosystem = "Unreal"
+dir = "DerivedDataCache"
+markers = ["*.uproject"]
+safety = "safe"
+wake = []
+
+[[project]]
+id = "godot"
+name = "Godot (.godot)"
+ecosystem = "Godot"
+dir = ".godot"
+markers = ["project.godot"]
+safety = "safe"
+wake = []
+
 # --- .NET ---
+[[project]]
+id = "dotnet-vs"
+name = "Visual Studio (.vs)"
+ecosystem = ".NET"
+dir = ".vs"
+markers = ["*.sln", "*.slnx"]
+safety = "safe"
+wake = []
+
 [[project]]
 id = "dotnet-bin"
 name = ".NET (bin)"
@@ -209,6 +330,17 @@ dir = "obj"
 markers = ["*.csproj", "*.fsproj"]
 safety = "safe"
 wake = []
+
+# --- Go ---
+# Often committed to git: caution. `go mod vendor` writes it back from go.mod.
+[[project]]
+id = "go-vendor"
+name = "Go (vendor)"
+ecosystem = "Go"
+dir = "vendor"
+markers = ["go.mod"]
+safety = "caution"
+wake = [{ run = "go mod vendor" }]
 
 # --- PHP ---
 [[project]]
