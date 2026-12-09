@@ -60,7 +60,7 @@ test("a failed wake keeps the project asleep", async () => {
   const burrow = await Burrow.open(sys, join(root, "burrow.toml"));
   burrow.records.push({
     project: root, name: "x", ecosystems: [], sleptAt: 0, freedBytes: 1, removed: [],
-    wake: [{ cwd: root, run: "exit 3" }], items: [],
+    wake: [{ cwd: root, run: "exit 3" }], items: [], trashed: [],
   });
   await expect(wake(sys, burrow, root, () => {})).rejects.toThrow(/failed/);
   expect(burrow.get(root)).toBeDefined();
@@ -108,4 +108,47 @@ test("a dry run lists what would go and removes nothing", async () => {
   expect(plan.wake).toEqual([{ cwd: proj, run: "pnpm install" }]);
   expect(existsSync(join(proj, "node_modules/x.js"))).toBe(true);
   expect(existsSync(join(proj, ".next"))).toBe(true);
+});
+
+test("a sleep to the Trash can be undone: the folders come back, nothing reinstalled", async () => {
+  const { root, sys } = sandbox();
+  const proj = join(root, "dev/app");
+  touch(join(proj, "package.json"), 10);
+  touch(join(proj, "node_modules/x.js"), 10_000);
+  const engine = new Engine({ ...sys, run: async () => ({ ok: true, output: "" }) });
+  await engine.overview([join(root, "dev")]);
+
+  const rec = await engine.sleepProject(proj, false);
+  expect(existsSync(join(proj, "node_modules"))).toBe(false);
+  expect(rec.trashed).toHaveLength(1);
+
+  await engine.undoSleep(proj);
+  expect(existsSync(join(proj, "node_modules/x.js"))).toBe(true);
+  expect((await engine.burrow()).get(proj)).toBeUndefined();
+  expect((await engine.historySummary()).events[0]).toMatchObject({ kind: "wake", name: "app" });
+});
+
+test("undo refuses a sleep deleted for good, and keeps what could not come back", async () => {
+  const { root, sys } = sandbox();
+  const proj = join(root, "dev/app");
+  touch(join(proj, "package.json"), 10);
+  touch(join(proj, "node_modules/x.js"), 10_000);
+  touch(join(proj, ".next/cache/y"), 10_000);
+  const engine = new Engine({ ...sys, run: async () => ({ ok: true, output: "" }) });
+  await engine.overview([join(root, "dev")]);
+
+  await engine.sleepProject(proj, false);
+  // Something new sits where node_modules was: that one stays in the Trash.
+  touch(join(proj, "node_modules/new.js"), 10);
+  await expect(engine.undoSleep(proj)).rejects.toThrow(/already exists/);
+  expect(existsSync(join(proj, ".next/cache/y"))).toBe(true);
+  const left = (await engine.burrow()).get(proj)!;
+  expect(left.trashed.map((t) => t.path)).toEqual([join(proj, "node_modules")]);
+
+  const other = join(root, "dev/other");
+  touch(join(other, "package.json"), 10);
+  touch(join(other, "node_modules/z.js"), 10_000);
+  await engine.overview([join(root, "dev")]);
+  await engine.sleepProject(other, true);
+  await expect(engine.undoSleep(other)).rejects.toThrow(/can't be undone/);
 });

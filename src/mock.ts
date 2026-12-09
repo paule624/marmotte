@@ -94,7 +94,11 @@ export function mockOverview(roots: string[], ignore: string[] = []): Overview {
         ecosystems: ["JavaScript"],
         sleptAt: now - 20 * day,
         freedBytes: 1240 * mb,
-        removed: [],
+        removed: [`${root}/bad-pitch/node_modules`, `${root}/bad-pitch/.next`],
+        trashed: [
+          { path: `${root}/bad-pitch/node_modules`, ticket: "/Users/demo/.Trash/node_modules" },
+          { path: `${root}/bad-pitch/.next`, ticket: "/Users/demo/.Trash/.next" },
+        ],
         wake: [{ cwd: `${root}/bad-pitch`, run: "pnpm install" }],
         items: [
           { kind: "node_modules", label: "node_modules", sizeBytes: 980 * mb },

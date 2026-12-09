@@ -2,6 +2,13 @@
 
 All notable changes to Marmotte. Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+- A **preview before every wake-up**: the commands that will run and what they download again. Cancel if you clicked by mistake.
+- **Put back to sleep** right after a wake-up, from the wake-up panel.
+- **Restore from Trash**: undo a sleep in a second, folders come back from the Trash with nothing to reinstall (as long as the Trash isn't emptied). On macOS, Marmotte now trashes with the system API, which also no longer asks to control Finder.
+
 ## 0.3.0 — 2026-12-09
 
 ### Added

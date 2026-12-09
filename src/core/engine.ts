@@ -5,7 +5,7 @@ import { defaultDuplicateOptions, findDuplicates, removeDuplicate, type Duplicat
 import { dockerPantry, emptyDockerPantry, type DockerPantryItem } from "./docker";
 import { attachDocker, groupProjects, type Project } from "./projects";
 import { defaultScanOptions, distinctRoots, isIgnored, scanCaches, scanProjects, type Finding } from "./scan";
-import { Burrow, sleep, wake, wakePlan, type SleepRecord, type WakeCommand } from "./sleep";
+import { Burrow, sleep, undoSleep, wake, wakePlan, type SleepRecord, type WakeCommand } from "./sleep";
 import { now, path, type Sys } from "./sys";
 import { removeToolchain, toolchains, type ToolchainItem } from "./toolchains";
 import { History, type EventKind, type HistorySummary } from "./history";
@@ -167,6 +167,12 @@ export class Engine {
     const rec = burrow.get(root);
     await wake(this.sys, burrow, root, onLine);
     if (rec) await this.log("wake", rec.name, rec.freedBytes);
+  }
+
+  /** Put the project's folders back from the Trash: instant, nothing to reinstall. */
+  async undoSleep(root: string): Promise<void> {
+    const rec = await undoSleep(this.sys, await this.burrow(), root);
+    await this.log("wake", rec.name, rec.freedBytes);
   }
 
   async cleanCaches(paths: string[], permanent: boolean): Promise<CleanOutcome[]> {
