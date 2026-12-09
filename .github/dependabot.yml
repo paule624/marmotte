@@ -6,6 +6,8 @@ updates:
     target-branch: develop
     schedule: { interval: monthly }
     groups: { actions: { patterns: ["*"] } }
+    # A new major of the release action is only exercised by a real release: upgrade it by hand.
+    ignore: [{ dependency-name: "tauri-apps/tauri-action", update-types: ["version-update:semver-major"] }]
   - package-ecosystem: npm
     directory: /
     target-branch: develop
