@@ -3,6 +3,7 @@ import {
   cleanCaches, defaultRoot, emptyDocker, findDuplicates, planSleep, removeDuplicate, removeToolchain, inTauri, scan, sleepProject, wakeProject,
   type DuplicateGroup, type DuplicateReport, type Overview, type SleepPlan, type Project, type SleepRecord,
 } from "./api";
+import { autoSleepStep, loadPending, savePending, type AutoSleep, type Pending } from "./autosleep";
 import { Burrow } from "./Burrow";
 import { Duplicates } from "./Duplicates";
 import { Folders } from "./Folders";
@@ -34,6 +35,9 @@ export default function App() {
   const [permanent, setPermanent] = useState(prefs.permanent);
   const [keepAwake, setKeepAwake] = useState<Set<string>>(new Set(prefs.keepAwake));
   const [query, setQuery] = useState("");
+  const [autoSleep, setAutoSleep] = useState<AutoSleep>(prefs.autoSleep);
+  /** Projects announced for automatic sleep, and when. */
+  const [pending, setPending] = useState<Pending>(loadPending);
   /** Launch at login: null where the platform can't do it (or in the browser demo). */
   const [atLogin, setAtLogin] = useState<boolean | null>(null);
   const [update, setUpdate] = useState<Update | null>(null);
@@ -61,8 +65,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    savePrefs({ roots, ignore, scanned: prefs.scanned || data != null, threshold, sortBy, permanent, keepAwake: [...keepAwake] });
-  }, [roots, ignore, data, prefs.scanned, threshold, sortBy, permanent, keepAwake]);
+    savePrefs({ roots, ignore, scanned: prefs.scanned || data != null, threshold, sortBy, permanent, keepAwake: [...keepAwake], autoSleep });
+  }, [roots, ignore, data, prefs.scanned, threshold, sortBy, permanent, keepAwake, autoSleep]);
 
   useEffect(() => {
     launchAtLogin().then(setAtLogin);
@@ -146,6 +150,31 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data?.roots.join("\n"), data?.ignore.join("\n")]);
 
+  // Automatic sleep, after each scan: announce newly idle projects, and put to sleep (to the Trash,
+  // never for good) those announced a day ago that are still idle and not kept awake.
+  useEffect(() => {
+    if (!data) return;
+    if (!autoSleep.on || !inTauri) {
+      if (Object.keys(pending).length) { setPending({}); savePending({}); }
+      return;
+    }
+    const idleFor = (p: Project) => (daysAgo(p.lastActivity) ?? 0) >= autoSleep.days;
+    const candidates = data.awake.filter((p) => !keepAwake.has(p.root) && idleFor(p) && !queuedRef.current.has(p.root) && busy !== p.root);
+    const step = autoSleepStep(candidates.map((p) => p.root), pending, Math.floor(Date.now() / 1000));
+    setPending(step.pending);
+    savePending(step.pending);
+    const pick = (roots: string[]) => candidates.filter((p) => roots.includes(p.root));
+    const size = (ps: Project[]) => bytes(ps.reduce((s, p) => s + p.totalBytes, 0));
+    const asleep = pick(step.sleep);
+    if (asleep.length) {
+      for (const p of asleep) doSleep(p, false);
+      notify(t().autoSleptTitle(asleep.length), t().autoSleptBody(size(asleep)));
+    }
+    const announced = pick(step.announce);
+    if (announced.length) notify(t().autoSoonTitle(announced.length), t().autoSoonBody(size(announced)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, autoSleep.on, autoSleep.days]);
+
   const shown = query ? projects.filter((p) => matches(query, [p.name, p.root, ...p.ecosystems])) : projects;
   const sleeping = data?.sleeping ?? [];
   const freedBytes = sleeping.reduce((s, r) => s + r.freedBytes, 0);
@@ -189,8 +218,7 @@ export default function App() {
 
   const cancel = (root: string) => setQueue((s) => s.delete(root));
 
-  function doSleep(p: Project) {
-    const perm = permanent;
+  function doSleep(p: Project, perm = permanent) {
     enqueue(p.root, async () => {
       try {
         const rec = await sleepProject(p, perm);
@@ -393,7 +421,7 @@ export default function App() {
             <section className="grid">
               {shown.length ? shown.map((p) => (
                 <ProjectCard key={p.root} p={p} roots={data.roots} ready={isReady(p)} busy={busy === p.root}
-                  queued={queued.has(p.root)} keptAwake={keepAwake.has(p.root)} onToggleKeepAwake={toggleKeepAwake}
+                  queued={queued.has(p.root)} keptAwake={keepAwake.has(p.root)} sleepsSoon={p.root in pending} onToggleKeepAwake={toggleKeepAwake}
                   onSleep={(p) => askSleep([p])} onCancel={cancel} />
               )) : <p className="muted">{projects.length ? t().noMatch(query) : t().allAsleep}</p>}
             </section>
@@ -419,6 +447,14 @@ export default function App() {
       {data && (
         <footer className="bottom small muted">
           <label><input type="checkbox" checked={permanent} onChange={(e) => setPermanent(e.target.checked)} /> {t().permanent}</label>
+          {inTauri && (
+            <label>
+              <input type="checkbox" checked={autoSleep.on} onChange={(e) => setAutoSleep((a) => ({ ...a, on: e.target.checked }))} /> {t().autoSleep}{" "}
+              <select value={autoSleep.days} onChange={(e) => setAutoSleep((a) => ({ ...a, days: Number(e.target.value) }))}>
+                {[90, 180, 365].map((d) => <option key={d} value={d}>{t().months(d / 30)}</option>)}
+              </select>
+            </label>
+          )}
           {atLogin != null && (
             <label><input type="checkbox" checked={atLogin} onChange={(e) => toggleLaunchAtLogin(e.target.checked)} /> {t().launchAtLogin}</label>
           )}
