@@ -1,12 +1,29 @@
 # Marmotte
 
+[![CI](https://github.com/paule624/marmotte/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/paule624/marmotte/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/paule624/marmotte)](https://github.com/paule624/marmotte/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+![macOS | Linux](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux-lightgrey)
+
 **Put the dev projects you're not working on to sleep. Wake them up when you need them.**
 
 You have 40 projects in `~/dev` and you work on 4. The other 36 still hold their `node_modules`, `target`, `.venv`, `Pods` and `build` folders: tens of gigabytes. Marmotte finds them, checks when you last touched each one (last commit or checkout), and offers to **put them to sleep**: their regenerable folders go to the Trash, and Marmotte remembers the command that brings them back (`pnpm install`, `uv sync`, `pod install`…). The day you return to a project, **Wake up** runs those commands for you.
 
 Open source, macOS and Linux (Android experimental), extended through TOML recipes.
 
-![Marmotte](docs/preview.png)
+![Marmotte: find idle projects, put them to sleep, see what you freed](docs/demo.gif)
+
+## Download
+
+Get the latest version from [Releases](https://github.com/paule624/marmotte/releases/latest):
+
+| System | File |
+|---|---|
+| macOS, Apple chip | `Marmotte_<version>_aarch64.dmg` |
+| macOS, Intel | `Marmotte_<version>_x64.dmg` |
+| Linux | `.AppImage`, `.deb` or `.rpm` |
+
+The macOS app is not notarized yet: the first time, right-click it → **Open**. From v0.2 on, Marmotte updates itself.
 
 ## What makes it different
 
@@ -20,16 +37,20 @@ Cleaners (`npkill`, `kondo`, DaisyDisk, CleanMyMac) answer "what takes up space?
 - **The Pantry** holds what belongs to no project: global caches, Docker build cache, Node, Python (pyenv, uv) and Rust (rustup) versions no project or virtualenv uses, iOS simulators whose runtime is gone, simulator runtimes older than the newest of their platform, Android emulator images no emulator uses.
 - **Waking up**, which no other tool does: Marmotte picks the right command from the lockfiles (`pnpm-lock.yaml` → `pnpm install`, `uv.lock` → `uv sync`…) and runs it in your login shell, with your PATH.
 
-## Safety
+## Every day
 
-- **Trash by default**, permanent deletion as an option.
-- **Markers required**: a `target/` is only touched if a `Cargo.toml` or `pom.xml` sits next to it, a `.venv/` only if it holds a `pyvenv.cfg`.
-- **Every removal is checked again**: before putting a project to sleep, the engine scans it again and checks every folder against the recipes.
-- **Tool installs are never touched**: hidden folders in your home (`~/.nvm`, `~/.cargo`…) and global installs (`lib/node_modules`) are skipped by every scan and refused by every removal.
 - **Lives in the menu bar**: closing the window keeps Marmotte in the menu bar. It looks again every 6 hours and notifies you when projects can go to sleep. It can open at login, and it updates itself from GitHub releases.
 - **Automatic sleep (opt-in)**: projects idle for 3, 6 or 12 months are announced by a notification, then put to sleep a day later if you didn't touch them or keep them awake. Always to the Trash.
 - **Report**: how much Marmotte has freed since day one, month by month, with a journal of every sleep, wake-up and clean-up.
 - **Several folders**: watch `~/dev`, `~/Documents` and an external drive together, and list folders Marmotte must never enter.
+
+## Safety
+
+- **Trash by default**, permanent deletion as an option.
+- **Markers required**: a `target/` is only touched if a `Cargo.toml` or `pom.xml` sits next to it, a `.venv/` only if it holds a `pyvenv.cfg`.
+- **A preview before every sleep**: the folders, Docker images and wake-up commands involved, with a warning above 5 GB.
+- **Every removal is checked again**: before putting a project to sleep, the engine scans it again and checks every folder against the recipes.
+- **Tool installs are never touched**: hidden folders in your home (`~/.nvm`, `~/.cargo`…) and global installs (`lib/node_modules`) are skipped by every scan and refused by every removal.
 - **Several projects at once**: they go to sleep one after the other, in a queue you can cancel.
 - **Nothing is written into your projects**: the list of sleeping projects lives in the app's data folder (`burrow.toml`).
 
