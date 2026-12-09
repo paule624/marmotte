@@ -10,6 +10,11 @@ All notable changes to Marmotte. Versions follow [semantic versioning](https://s
 - **Report** tab: what Marmotte has freed since day one, month by month, and a journal of every action.
 - Pantry: unused **Python** (pyenv, uv) and **Rust** (rustup) versions. A Python a virtualenv runs on is never offered.
 - Version files from asdf and mise (`.tool-versions`) are read too.
+- A richer **menu bar** menu: the biggest projects ready to sleep, wake-ups, the queue, the Pantry, the Report, Rescan and settings, without opening the window.
+
+### Fixed
+- The page behind the sleep preview no longer scrolls with it.
+- The Report now counts projects put to sleep before it existed.
 
 ## 0.2.0 — 2026-12-09
 
