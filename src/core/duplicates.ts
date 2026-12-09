@@ -5,7 +5,7 @@
  */
 import { builtinRules, dirMatcher, type Rules } from "./rules";
 import { skipWhileWalking } from "./protected";
-import { defaultScanOptions } from "./scan";
+import { defaultScanOptions, distinctRoots, isIgnored } from "./scan";
 import { path, type Sys } from "./sys";
 
 export interface DupFile {
@@ -27,7 +27,8 @@ export interface DuplicateGroup {
 }
 
 export interface DuplicateReport {
-  root: string;
+  /** The folders searched. */
+  roots: string[];
   groups: DuplicateGroup[];
   wastedBytes: number;
   filesSeen: number;
@@ -37,6 +38,8 @@ export interface DuplicateOptions {
   /** Smaller files are ignored: not worth the time. */
   minBytes: number;
   maxDepth: number;
+  /** Folders the user asked Marmotte to leave alone. */
+  ignore?: string[];
 }
 
 export const defaultDuplicateOptions: DuplicateOptions = { minBytes: 1_000_000, maxDepth: 20 };
@@ -61,7 +64,7 @@ function groupsOf<T>(items: T[], key: (t: T) => string | null): T[][] {
 
 export async function findDuplicates(
   sys: Sys,
-  root: string,
+  roots: string | string[],
   opts: DuplicateOptions = defaultDuplicateOptions,
   onProgress: (files: number) => void = () => {},
   rules: Rules = builtinRules(),
@@ -69,7 +72,9 @@ export async function findDuplicates(
   const isLeftover = dirMatcher(rules);
   const skip = new Set(defaultScanOptions.skipDirs);
   const files: (DupFile & { size: number; id?: string })[] = [];
-  let level = [root];
+  // Several folders are walked together, so a file in one and its copy in another are found.
+  const searched = distinctRoots(typeof roots === "string" ? [roots] : roots).filter((r) => !isIgnored(r, opts.ignore));
+  let level = searched;
   let seen = 0;
 
   for (let depth = 0; level.length && depth < opts.maxDepth; depth++) {
@@ -80,7 +85,7 @@ export async function findDuplicates(
         const p = path.join(dir, e.name);
         if (e.kind === "dir") {
           // Hidden folders, Leftovers (they go to sleep, not to the duplicate finder) and app packages.
-          if (e.name.startsWith(".") || skip.has(e.name) || skipWhileWalking(sys, dir, e.name) || isLeftover(e.name) || PACKAGE.test(e.name)) continue;
+          if (e.name.startsWith(".") || skip.has(e.name) || skipWhileWalking(sys, dir, e.name) || isLeftover(e.name) || PACKAGE.test(e.name) || isIgnored(p, opts.ignore)) continue;
           next.push(p);
         } else if (e.kind === "file") {
           seen++;
@@ -108,7 +113,7 @@ export async function findDuplicates(
     return { sizeBytes: g[0].size, hash: g[0].h!, keep, copies, wastedBytes: g[0].size * copies.length };
   });
   groups.sort((a, b) => b.wastedBytes - a.wastedBytes);
-  return { root, groups, wastedBytes: groups.reduce((s, g) => s + g.wastedBytes, 0), filesSeen: seen };
+  return { roots: searched, groups, wastedBytes: groups.reduce((s, g) => s + g.wastedBytes, 0), filesSeen: seen };
 }
 
 /**

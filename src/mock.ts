@@ -1,7 +1,8 @@
 import type { DuplicateReport, Finding, Overview, Project } from "./api";
 
 /** Fake data used when the UI runs outside Tauri, so the front can be worked on in a browser. */
-export function mockOverview(root: string): Overview {
+export function mockOverview(roots: string[], ignore: string[] = []): Overview {
+  const root = roots[0] ?? "/Users/demo/dev";
   const now = Math.floor(Date.now() / 1000);
   const day = 86_400;
   const mb = 1024 * 1024;
@@ -82,8 +83,9 @@ export function mockOverview(root: string): Overview {
   });
 
   return {
-    root,
-    awake,
+    roots,
+    ignore,
+    awake: awake.filter((p) => !ignore.some((i) => p.root === i || p.root.startsWith(i + "/"))),
     sleeping: [
       {
         project: `${root}/bad-pitch`,
@@ -120,7 +122,7 @@ export function mockOverview(root: string): Overview {
   };
 }
 
-export function mockDuplicates(root: string): DuplicateReport {
+export function mockDuplicates(roots: string[]): DuplicateReport {
   const now = Math.floor(Date.now() / 1000);
   const day = 86_400;
   const home = "/Users/demo";
@@ -134,5 +136,5 @@ export function mockDuplicates(root: string): DuplicateReport {
     group(812_000_000, ["Movies/Vlog/final.mp4", "Documents/final copie.mp4"]),
     group(24_000_000, ["Pictures/2023/IMG_2210.HEIC", "Downloads/IMG_2210.HEIC"]),
   ];
-  return { root, groups, wastedBytes: groups.reduce((s, g) => s + g.wastedBytes, 0), filesSeen: 9800 };
+  return { roots, groups, wastedBytes: groups.reduce((s, g) => s + g.wastedBytes, 0), filesSeen: 9800 };
 }

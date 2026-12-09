@@ -1,7 +1,11 @@
 /** What the app remembers between launches. Stored in the web view's localStorage, never in a project. */
 export interface Prefs {
-  /** The folder last scanned. Empty until the first scan; once set, the app scans it again at launch. */
-  root: string;
+  /** The folders to scan. Empty until the user picks or scans one. */
+  roots: string[];
+  /** Folders left alone, with everything under them. */
+  ignore: string[];
+  /** Once a scan has run, the app scans again at launch. */
+  scanned: boolean;
   threshold: number;
   sortBy: "size" | "age";
   permanent: boolean;
@@ -10,12 +14,22 @@ export interface Prefs {
 }
 
 const KEY = "marmotte.prefs";
-const defaults: Prefs = { root: "", threshold: 90, sortBy: "size", permanent: false, keepAwake: [] };
+const defaults: Prefs = { roots: [], ignore: [], scanned: false, threshold: 90, sortBy: "size", permanent: false, keepAwake: [] };
 
 export function loadPrefs(): Prefs {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Prefs>;
-    return { ...defaults, ...saved, keepAwake: Array.isArray(saved.keepAwake) ? saved.keepAwake : [] };
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Prefs> & { root?: string };
+    const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+    // Before v0.3 a single folder was kept, as `root`.
+    const roots = list(saved.roots).length ? list(saved.roots) : saved.root ? [saved.root] : [];
+    return {
+      ...defaults,
+      ...saved,
+      roots,
+      ignore: list(saved.ignore),
+      scanned: saved.scanned ?? !!saved.root,
+      keepAwake: list(saved.keepAwake),
+    };
   } catch {
     return { ...defaults };
   }
