@@ -26,6 +26,7 @@ Cleaners (`npkill`, `kondo`, DaisyDisk, CleanMyMac) answer "what takes up space?
 - **Markers required**: a `target/` is only touched if a `Cargo.toml` or `pom.xml` sits next to it, a `.venv/` only if it holds a `pyvenv.cfg`.
 - **Every removal is checked again**: before putting a project to sleep, the engine scans it again and checks every folder against the recipes.
 - **Tool installs are never touched**: hidden folders in your home (`~/.nvm`, `~/.cargo`…) and global installs (`lib/node_modules`) are skipped by every scan and refused by every removal.
+- **Lives in the menu bar**: closing the window keeps Marmotte in the menu bar. It looks again every 6 hours and notifies you when projects can go to sleep. It can open at login, and it updates itself from GitHub releases.
 - **Several projects at once**: they go to sleep one after the other, in a queue you can cancel.
 - **Nothing is written into your projects**: the list of sleeping projects lives in the app's data folder (`burrow.toml`).
 

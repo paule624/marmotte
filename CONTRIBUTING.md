@@ -25,3 +25,8 @@ Marmotte offered to put something to sleep that it shouldn't have, or a wake-up 
 - `pnpm dev` runs the UI in a browser with demo data (`src/mock.ts`).
 
 Conventions: `pnpm build`, `pnpm test`, `cargo fmt` and `cargo clippy` must pass.
+
+## 4. Branches and releases
+
+- Work happens on `develop`: open your pull requests against it.
+- `main` only holds released versions. For a release, bump the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` on `develop`, merge `develop` into `main`, then run the **Release** workflow on `main`. It builds the installers, signs the update files with the `TAURI_SIGNING_PRIVATE_KEY` secret (its public half is in `tauri.conf.json`), and drafts the GitHub release. Once you publish it, installed apps offer the update at their next launch.

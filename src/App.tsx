@@ -1,29 +1,42 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  cleanCaches, defaultRoot, emptyDocker, findDuplicates, removeDuplicate, removeToolchain, inTauri, pickFolder, scan, sleepProject, wakeProject,
-  type DuplicateGroup, type DuplicateReport, type Overview, type Project, type SleepRecord,
+  cleanCaches, defaultRoot, emptyDocker, findDuplicates, planSleep, removeDuplicate, removeToolchain, inTauri, pickFolder, scan, sleepProject, wakeProject,
+  type DuplicateGroup, type DuplicateReport, type Overview, type SleepPlan, type Project, type SleepRecord,
 } from "./api";
 import { Burrow } from "./Burrow";
 import { Duplicates } from "./Duplicates";
+import { SleepConfirm } from "./SleepConfirm";
 import { bytes, daysAgo, msg, num } from "./format";
 import { t } from "./i18n";
 import { Marmot } from "./Marmot";
 import { Pantry } from "./Pantry";
+import { checkUpdate, launchAtLogin, newlyReady, notify, setLaunchAtLogin, setTrayText, type Update } from "./desktop";
+import { loadPrefs, matches, savePrefs } from "./prefs";
 import { ProjectCard } from "./ProjectCard";
 import "./App.css";
 
 const thresholds = [30, 90, 180];
+/** While the app sits in the menu bar, it looks again this often. */
+const RESCAN_EVERY_MS = 6 * 60 * 60 * 1000;
 type Tab = "awake" | "asleep" | "pantry" | "dups";
 type Log = { root: string; name: string; lines: string[]; error?: string; done?: boolean };
 
 export default function App() {
-  const [root, setRoot] = useState("");
+  const [prefs] = useState(loadPrefs);
+  const [root, setRoot] = useState(prefs.root);
   const [data, setData] = useState<Overview | null>(null);
   const [scanning, setScanning] = useState<number | null>(null);
   const [tab, setTab] = useState<Tab>("awake");
-  const [threshold, setThreshold] = useState(90);
-  const [sortBy, setSortBy] = useState<"size" | "age">("size");
-  const [permanent, setPermanent] = useState(false);
+  const [threshold, setThreshold] = useState(prefs.threshold);
+  const [sortBy, setSortBy] = useState<"size" | "age">(prefs.sortBy);
+  const [permanent, setPermanent] = useState(prefs.permanent);
+  const [keepAwake, setKeepAwake] = useState<Set<string>>(new Set(prefs.keepAwake));
+  const [query, setQuery] = useState("");
+  /** Launch at login: null where the platform can't do it (or in the browser demo). */
+  const [atLogin, setAtLogin] = useState<boolean | null>(null);
+  const [update, setUpdate] = useState<Update | null>(null);
+  /** Download progress of the update, in percent; null before it starts or when the size is unknown. */
+  const [installing, setInstalling] = useState<{ pct: number | null } | null>(null);
   /** The project being put to sleep or woken up right now. */
   const [busy, setBusy] = useState<string | null>(null);
   /** Projects waiting their turn: one sleeps or wakes at a time, the others wait in line. */
@@ -35,12 +48,55 @@ export default function App() {
   const [dups, setDups] = useState<DuplicateReport | null>(null);
   const [dupSearch, setDupSearch] = useState<number | null>(null);
   const [removing, setRemoving] = useState<Set<string>>(new Set());
+  /** Projects waiting for the user to confirm, with their dry run once done. */
+  const [confirm, setConfirm] = useState<{ projects: Project[]; plans: SleepPlan[] | null; error: string | null } | null>(null);
 
+  // A folder scanned before is scanned again at launch; the first time, the app waits for a click.
   useEffect(() => {
-    defaultRoot().then(setRoot);
+    if (prefs.root) runScan(prefs.root);
+    else defaultRoot().then(setRoot);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const isReady = (p: Project) => (daysAgo(p.lastActivity) ?? 0) >= threshold;
+  useEffect(() => {
+    savePrefs({ root: data?.root ?? prefs.root, threshold, sortBy, permanent, keepAwake: [...keepAwake] });
+  }, [data?.root, prefs.root, threshold, sortBy, permanent, keepAwake]);
+
+  useEffect(() => {
+    launchAtLogin().then(setAtLogin);
+    checkUpdate().then(setUpdate);
+  }, []);
+
+  async function installUpdate() {
+    if (!update) return;
+    setInstalling({ pct: null });
+    try {
+      await update.install((pct) => setInstalling({ pct }));
+    } catch (e) {
+      setInstalling(null);
+      setError(msg(e));
+    }
+  }
+
+  async function toggleLaunchAtLogin(on: boolean) {
+    try {
+      await setLaunchAtLogin(on);
+      setAtLogin(on);
+    } catch (e) {
+      setError(msg(e));
+    }
+  }
+
+  function toggleKeepAwake(root: string) {
+    setKeepAwake((s) => {
+      const n = new Set(s);
+      if (n.has(root)) n.delete(root);
+      else n.add(root);
+      return n;
+    });
+  }
+
+  const isReady = (p: Project) => !keepAwake.has(p.root) && (daysAgo(p.lastActivity) ?? 0) >= threshold;
   const projects = useMemo(
     () =>
       [...(data?.awake ?? [])].sort((a, b) =>
@@ -50,6 +106,37 @@ export default function App() {
   );
   const ready = projects.filter(isReady);
   const readyBytes = ready.reduce((s, p) => s + p.totalBytes, 0);
+  // The menu bar says what the last scan found.
+  useEffect(() => {
+    if (!data) return;
+    setTrayText(ready.length ? t().trayReady(ready.length, bytes(readyBytes)) : t().trayNothing, t().trayOpen, t().trayQuit);
+  }, [data, ready.length, readyBytes]);
+
+  // After each scan, announce projects that just became ready (not when the user is looking at the window).
+  useEffect(() => {
+    if (!data) return;
+    const fresh = newlyReady(ready.map((p) => p.root));
+    if (fresh.length && !document.hasFocus()) {
+      const freshBytes = ready.filter((p) => fresh.includes(p.root)).reduce((s, p) => s + p.totalBytes, 0);
+      notify(t().notifyTitle(fresh.length), t().notifyBody(bytes(freshBytes)));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
+  // Look again every few hours while the app sits in the menu bar, unless something is going on.
+  const idle = useRef(true);
+  idle.current = scanning == null && busy == null && queued.size === 0 && !confirm;
+  useEffect(() => {
+    if (!inTauri || !data?.root) return;
+    const folder = data.root;
+    const timer = setInterval(() => {
+      if (idle.current) runScan(folder);
+    }, RESCAN_EVERY_MS);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data?.root]);
+
+  const shown = query ? projects.filter((p) => matches(query, [p.name, p.root, ...p.ecosystems])) : projects;
   const sleeping = data?.sleeping ?? [];
   const freedBytes = sleeping.reduce((s, r) => s + r.freedBytes, 0);
   const pantryBytes =
@@ -57,11 +144,11 @@ export default function App() {
     (data?.dockerPantry ?? []).reduce((s, d) => s + d.reclaimableBytes, 0) +
     (data?.toolchains ?? []).reduce((s, x) => s + x.sizeBytes, 0);
 
-  async function runScan() {
+  async function runScan(folder = root) {
     setScanning(0);
     setError(null);
     try {
-      setData(await scan(root, setScanning));
+      setData(await scan(folder, setScanning));
     } catch (e) {
       setError(msg(e));
     } finally {
@@ -108,8 +195,28 @@ export default function App() {
     });
   }
 
+  /** Show what would go (dry run), and sleep only once the user confirms. */
+  async function askSleep(projects: Project[]) {
+    const todo = projects.filter((p) => !queuedRef.current.has(p.root) && busy !== p.root);
+    if (!todo.length) return;
+    setConfirm({ projects: todo, plans: null, error: null });
+    try {
+      const plans: SleepPlan[] = [];
+      for (const p of todo) plans.push(await planSleep(p));
+      setConfirm((c) => c && { ...c, plans });
+    } catch (e) {
+      setConfirm((c) => c && { ...c, error: msg(e) });
+    }
+  }
+
+  function confirmSleep() {
+    if (!confirm) return;
+    for (const p of confirm.projects) doSleep(p);
+    setConfirm(null);
+  }
+
   function sleepAll() {
-    for (const p of ready) doSleep(p);
+    askSleep(ready);
   }
 
   function doWake(r: SleepRecord) {
@@ -207,13 +314,27 @@ export default function App() {
         <div className="folder">
           <code title={root}>{root || "…"}</code>
           {inTauri && <button className="link" onClick={async () => { const p = await pickFolder(); if (p) setRoot(p); }}>{t().change}</button>}
-          <button className="primary" onClick={runScan} disabled={scanning != null || !root}>
+          <button className="primary" onClick={() => runScan()} disabled={scanning != null || !root}>
             {scanning != null ? t().folders(num(scanning)) : data ? t().rescan : t().find}
           </button>
         </div>
       </header>
 
       <main>
+        {update && (
+          <div className="update-bar">
+            <span>{t().updateReady(update.version)}</span>
+            {installing ? (
+              <span className="muted">{installing.pct == null ? t().updating : t().updatingPct(installing.pct)}</span>
+            ) : (
+              <span>
+                <button className="link" onClick={() => setUpdate(null)}>{t().later}</button>
+                <button className="primary" onClick={installUpdate}>{t().installUpdate}</button>
+              </span>
+            )}
+          </div>
+        )}
+
         {error && <pre className="error" onClick={() => setError(null)}>{error}</pre>}
 
         {log && (
@@ -252,6 +373,8 @@ export default function App() {
               </button>
             </section>
             <div className="sortbar small muted">
+              <input className="search" type="search" placeholder={t().search} value={query} onChange={(e) => setQuery(e.target.value)} />
+              <span className="spacer" />
               {t().sortBy}
               <span className="seg">
                 <button className={sortBy === "size" ? "on" : ""} onClick={() => setSortBy("size")}>{t().bySize}</button>
@@ -259,14 +382,18 @@ export default function App() {
               </span>
             </div>
             <section className="grid">
-              {projects.length ? projects.map((p) => (
+              {shown.length ? shown.map((p) => (
                 <ProjectCard key={p.root} p={p} root={data.root} ready={isReady(p)} busy={busy === p.root}
-                  queued={queued.has(p.root)} onSleep={doSleep} onCancel={cancel} />
-              )) : <p className="muted">{t().allAsleep}</p>}
+                  queued={queued.has(p.root)} keptAwake={keepAwake.has(p.root)} onToggleKeepAwake={toggleKeepAwake}
+                  onSleep={(p) => askSleep([p])} onCancel={cancel} />
+              )) : <p className="muted">{projects.length ? t().noMatch(query) : t().allAsleep}</p>}
             </section>
           </>
         ) : tab === "asleep" ? (
-          <Burrow sleeping={[...sleeping].sort((a, b) => b.freedBytes - a.freedBytes)} waking={busy} queued={queued} onWake={doWake} onCancel={cancel} />
+          <>
+            {sleeping.length > 0 && <p className="muted small">{t().trashHint}</p>}
+            <Burrow sleeping={[...sleeping].sort((a, b) => b.freedBytes - a.freedBytes)} waking={busy} queued={queued} onWake={doWake} onCancel={cancel} />
+          </>
         ) : tab === "dups" ? (
           <Duplicates root={root} report={dups} searching={dupSearch} removing={removing}
             onSearch={searchDups} onRemove={trashCopies} />
@@ -275,9 +402,17 @@ export default function App() {
         )}
       </main>
 
+      {confirm && (
+        <SleepConfirm plans={confirm.plans} error={confirm.error} permanent={permanent}
+          onConfirm={confirmSleep} onCancel={() => setConfirm(null)} />
+      )}
+
       {data && (
         <footer className="bottom small muted">
           <label><input type="checkbox" checked={permanent} onChange={(e) => setPermanent(e.target.checked)} /> {t().permanent}</label>
+          {atLogin != null && (
+            <label><input type="checkbox" checked={atLogin} onChange={(e) => toggleLaunchAtLogin(e.target.checked)} /> {t().launchAtLogin}</label>
+          )}
           <span>{t().scanned(num(data.dirsVisited))}</span>
         </footer>
       )}

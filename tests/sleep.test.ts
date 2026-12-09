@@ -93,3 +93,19 @@ test("a burrow written by the Rust version (dortoir.toml) is migrated and read",
   expect(existsSync(join(sys.dataDir, "burrow.toml"))).toBe(true);
   expect(burrow.records[0]).toMatchObject({ name: "x", freedBytes: 1234, items: [], wake: [{ run: "npm install" }] });
 });
+
+test("a dry run lists what would go and removes nothing", async () => {
+  const { root, sys } = sandbox();
+  const proj = join(root, "app");
+  touch(join(proj, "package.json"), 10);
+  touch(join(proj, "pnpm-lock.yaml"), 10);
+  touch(join(proj, "node_modules/x.js"), 10_000);
+  touch(join(proj, ".next/cache/y"), 5_000);
+
+  const plan = await new Engine(sys).planSleep(proj);
+  expect(plan.folders.map((f) => [f.label, f.ok])).toEqual(expect.arrayContaining([["node_modules", true], [".next", true]]));
+  expect(plan.totalBytes).toBeGreaterThan(0);
+  expect(plan.wake).toEqual([{ cwd: proj, run: "pnpm install" }]);
+  expect(existsSync(join(proj, "node_modules/x.js"))).toBe(true);
+  expect(existsSync(join(proj, ".next"))).toBe(true);
+});

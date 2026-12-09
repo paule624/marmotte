@@ -9,6 +9,12 @@
     "core:default",
     "opener:default",
     "opener:allow-reveal-item-in-dir",
+    "notification:default",
+    "autostart:allow-enable",
+    "autostart:allow-disable",
+    "autostart:allow-is-enabled",
+    "updater:default",
+    "process:allow-restart",
     "dialog:allow-open",
     {
       "identifier": "opener:allow-open-path",
