@@ -64,6 +64,21 @@ export class History {
     await this.sys.writeText(this.file, stringify({ dropped: this.dropped, event: this.events }));
   }
 
+  /**
+   * Adds the sleeps the history never saw: projects put to sleep before it existed (v0.2 and
+   * earlier) are still in the burrow, and the report should count them. Returns true if any.
+   */
+  async backfill(sleeping: { name: string; sleptAt: number; freedBytes: number }[]): Promise<boolean> {
+    const missing = sleeping.filter(
+      (r) => !this.events.some((e) => e.kind === "sleep" && e.name === r.name && Math.abs(e.at - r.sleptAt) < 600),
+    );
+    if (!missing.length) return false;
+    for (const r of missing) this.events.push({ at: r.sleptAt, kind: "sleep", name: r.name, bytes: r.freedBytes });
+    this.events.sort((a, b) => a.at - b.at);
+    await this.sys.writeText(this.file, stringify({ dropped: this.dropped, event: this.events }));
+    return true;
+  }
+
   summary(): HistorySummary {
     let freed = this.dropped.freed;
     let net = this.dropped.net;

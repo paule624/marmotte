@@ -118,7 +118,13 @@ export class Engine {
   }
 
   async historySummary(): Promise<HistorySummary> {
-    return (await this.history()).summary();
+    const history = await this.history();
+    try {
+      await history.backfill((await this.burrow()).records);
+    } catch {
+      // Same as log(): the report is a bonus.
+    }
+    return history.summary();
   }
 
   private async log(kind: EventKind, name: string, bytes: number, auto = false): Promise<void> {
