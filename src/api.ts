@@ -36,12 +36,12 @@ export async function pickFolder(): Promise<string | null> {
   return typeof picked === "string" ? picked : null;
 }
 
-export async function scan(root: string, onProgress: (dirs: number) => void): Promise<Overview> {
+export async function scan(roots: string[], ignore: string[], onProgress: (dirs: number) => void): Promise<Overview> {
   if (!inTauri) {
     await wait(500);
-    return mockOverview(root);
+    return mockOverview(roots, ignore);
   }
-  return (await getEngine()).overview(root, onProgress);
+  return (await getEngine()).overview(roots, ignore, onProgress);
 }
 
 /** Dry run: what putting `p` to sleep would remove, checked but untouched. */
@@ -103,15 +103,15 @@ export async function removeToolchain(id: string, permanent: boolean): Promise<v
   return (await getEngine()).removeToolchain(id, permanent);
 }
 
-export async function findDuplicates(root: string, onProgress: (files: number) => void): Promise<DuplicateReport> {
+export async function findDuplicates(roots: string[], ignore: string[], onProgress: (files: number) => void): Promise<DuplicateReport> {
   if (!inTauri) {
     for (const n of [1200, 5400, 9800]) {
       await wait(250);
       onProgress(n);
     }
-    return mockDuplicates(root);
+    return mockDuplicates(roots);
   }
-  return (await getEngine()).findDuplicates(root, onProgress);
+  return (await getEngine()).findDuplicates(roots, ignore, onProgress);
 }
 
 export async function removeDuplicate(keep: string, copy: string, permanent: boolean): Promise<void> {

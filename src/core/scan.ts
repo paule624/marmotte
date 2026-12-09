@@ -35,6 +35,22 @@ export interface ScanOptions {
   /** Folder names never entered (besides matched Leftovers). */
   skipDirs: string[];
   maxDepth: number;
+  /** Folders the user asked Marmotte to leave alone, with everything under them. */
+  ignore?: string[];
+}
+
+/** Is `p` one of the `ignore`d folders, or inside one? */
+export function isIgnored(p: string, ignore: string[] = []): boolean {
+  return ignore.some((i) => {
+    const dir = i.replace(/\/+$/, "");
+    return p === dir || p.startsWith(dir + "/");
+  });
+}
+
+/** The folders to scan, without repeats: a folder inside another one is already covered by it. */
+export function distinctRoots(roots: string[]): string[] {
+  const clean = [...new Set(roots.map((r) => r.replace(/(.)\/+$/, "$1")).filter(Boolean))];
+  return clean.filter((r) => !clean.some((o) => o !== r && isIgnored(r, [o])));
 }
 
 const NODE_VERSION_FILES = [".nvmrc", ".node-version"];
@@ -78,6 +94,7 @@ export async function scanProjects(
         if (e.kind === "file" && NODE_VERSION_FILES.includes(e.name)) nodeVersionFiles.push(path.join(dir, e.name));
         if (e.kind !== "dir" || skip.has(e.name) || skipWhileWalking(sys, dir, e.name)) continue;
         const child = path.join(dir, e.name);
+        if (isIgnored(child, opts.ignore)) continue;
         if (isCandidate(e.name)) candidates.push({ dir: child, parentEntries: entryNames });
         else next.push(child);
       }

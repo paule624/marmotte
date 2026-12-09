@@ -1,10 +1,10 @@
 /** What the app asks the engine for. One object per running app, around one `Sys`. */
 import { check, clean, type CleanOutcome } from "./clean";
 import { builtinRules } from "./rules";
-import { findDuplicates, removeDuplicate, type DuplicateReport } from "./duplicates";
+import { defaultDuplicateOptions, findDuplicates, removeDuplicate, type DuplicateReport } from "./duplicates";
 import { dockerPantry, emptyDockerPantry, type DockerPantryItem } from "./docker";
 import { attachDocker, groupProjects, type Project } from "./projects";
-import { scanCaches, scanProjects, type Finding } from "./scan";
+import { defaultScanOptions, distinctRoots, isIgnored, scanCaches, scanProjects, type Finding } from "./scan";
 import { Burrow, sleep, wake, wakePlan, type SleepRecord, type WakeCommand } from "./sleep";
 import { path, type Sys } from "./sys";
 import { removeToolchain, toolchains, type ToolchainItem } from "./toolchains";
@@ -14,7 +14,10 @@ export interface ProjectView extends Project {
 }
 
 export interface Overview {
-  root: string;
+  /** The folders scanned. */
+  roots: string[];
+  /** Folders left alone, with everything under them. */
+  ignore: string[];
   awake: ProjectView[];
   sleeping: SleepRecord[];
   caches: Finding[];
@@ -50,11 +53,21 @@ export class Engine {
     return Burrow.open(this.sys, file);
   }
 
-  /** Projects that could sleep, projects asleep, and the Pantry. */
-  async overview(root: string, onProgress: (dirs: number) => void = () => {}): Promise<Overview> {
-    const report = await scanProjects(this.sys, root, undefined, onProgress);
-    this.nodeVersionFiles = report.nodeVersionFiles;
-    const projects = await attachDocker(this.sys, await groupProjects(this.sys, report.findings, root));
+  /** Projects that could sleep under `roots` (except `ignore`d folders), projects asleep, and the Pantry. */
+  async overview(roots: string | string[], ignore: string[] = [], onProgress: (dirs: number) => void = () => {}): Promise<Overview> {
+    const scanned = distinctRoots(typeof roots === "string" ? [roots] : roots).filter((r) => !isIgnored(r, ignore));
+    const grouped = [];
+    const nodeVersionFiles: string[] = [];
+    let dirsVisited = 0;
+    for (const root of scanned) {
+      const before = dirsVisited;
+      const report = await scanProjects(this.sys, root, { ...defaultScanOptions, ignore }, (n) => onProgress(before + n));
+      dirsVisited += report.dirsVisited;
+      nodeVersionFiles.push(...report.nodeVersionFiles);
+      grouped.push(...(await groupProjects(this.sys, report.findings, root)));
+    }
+    this.nodeVersionFiles = nodeVersionFiles;
+    const projects = await attachDocker(this.sys, grouped);
 
     // A sleeping project that has its folders back was woken by hand, or is gone: forget it.
     const burrow = await this.burrow();
@@ -71,13 +84,14 @@ export class Engine {
       toolchains(this.sys, this.nodeVersionFiles),
     ]);
     return {
-      root,
+      roots: scanned,
+      ignore,
       awake,
       sleeping: burrow.records,
       caches: caches.findings,
       dockerPantry: docker,
       toolchains: tools,
-      dirsVisited: report.dirsVisited,
+      dirsVisited,
     };
   }
 
@@ -129,8 +143,8 @@ export class Engine {
     return emptyDockerPantry(this.sys, id);
   }
 
-  findDuplicates(root: string, onProgress: (files: number) => void = () => {}): Promise<DuplicateReport> {
-    return findDuplicates(this.sys, root, undefined, onProgress);
+  findDuplicates(roots: string[], ignore: string[] = [], onProgress: (files: number) => void = () => {}): Promise<DuplicateReport> {
+    return findDuplicates(this.sys, roots, { ...defaultDuplicateOptions, ignore }, onProgress);
   }
 
   removeDuplicate(keep: string, copy: string, permanent: boolean): Promise<void> {

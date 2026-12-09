@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  cleanCaches, defaultRoot, emptyDocker, findDuplicates, planSleep, removeDuplicate, removeToolchain, inTauri, pickFolder, scan, sleepProject, wakeProject,
+  cleanCaches, defaultRoot, emptyDocker, findDuplicates, planSleep, removeDuplicate, removeToolchain, inTauri, scan, sleepProject, wakeProject,
   type DuplicateGroup, type DuplicateReport, type Overview, type SleepPlan, type Project, type SleepRecord,
 } from "./api";
 import { Burrow } from "./Burrow";
 import { Duplicates } from "./Duplicates";
+import { Folders } from "./Folders";
 import { SleepConfirm } from "./SleepConfirm";
 import { bytes, daysAgo, msg, num } from "./format";
 import { t } from "./i18n";
@@ -23,7 +24,8 @@ type Log = { root: string; name: string; lines: string[]; error?: string; done?:
 
 export default function App() {
   const [prefs] = useState(loadPrefs);
-  const [root, setRoot] = useState(prefs.root);
+  const [roots, setRoots] = useState<string[]>(prefs.roots);
+  const [ignore, setIgnore] = useState<string[]>(prefs.ignore);
   const [data, setData] = useState<Overview | null>(null);
   const [scanning, setScanning] = useState<number | null>(null);
   const [tab, setTab] = useState<Tab>("awake");
@@ -53,14 +55,14 @@ export default function App() {
 
   // A folder scanned before is scanned again at launch; the first time, the app waits for a click.
   useEffect(() => {
-    if (prefs.root) runScan(prefs.root);
-    else defaultRoot().then(setRoot);
+    if (prefs.scanned && prefs.roots.length) runScan(prefs.roots, prefs.ignore);
+    else if (!prefs.roots.length) defaultRoot().then((r) => setRoots([r]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    savePrefs({ root: data?.root ?? prefs.root, threshold, sortBy, permanent, keepAwake: [...keepAwake] });
-  }, [data?.root, prefs.root, threshold, sortBy, permanent, keepAwake]);
+    savePrefs({ roots, ignore, scanned: prefs.scanned || data != null, threshold, sortBy, permanent, keepAwake: [...keepAwake] });
+  }, [roots, ignore, data, prefs.scanned, threshold, sortBy, permanent, keepAwake]);
 
   useEffect(() => {
     launchAtLogin().then(setAtLogin);
@@ -85,6 +87,14 @@ export default function App() {
     } catch (e) {
       setError(msg(e));
     }
+  }
+
+  /** New folders to watch or to leave alone: remember them and look again. */
+  function changeFolders(rs: string[], ig: string[]) {
+    setRoots(rs);
+    setIgnore(ig);
+    setDups(null);
+    if (data) runScan(rs, ig);
   }
 
   function toggleKeepAwake(root: string) {
@@ -127,14 +137,14 @@ export default function App() {
   const idle = useRef(true);
   idle.current = scanning == null && busy == null && queued.size === 0 && !confirm;
   useEffect(() => {
-    if (!inTauri || !data?.root) return;
-    const folder = data.root;
+    if (!inTauri || !data) return;
+    const { roots, ignore } = data;
     const timer = setInterval(() => {
-      if (idle.current) runScan(folder);
+      if (idle.current) runScan(roots, ignore);
     }, RESCAN_EVERY_MS);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data?.root]);
+  }, [data?.roots.join("\n"), data?.ignore.join("\n")]);
 
   const shown = query ? projects.filter((p) => matches(query, [p.name, p.root, ...p.ecosystems])) : projects;
   const sleeping = data?.sleeping ?? [];
@@ -144,11 +154,11 @@ export default function App() {
     (data?.dockerPantry ?? []).reduce((s, d) => s + d.reclaimableBytes, 0) +
     (data?.toolchains ?? []).reduce((s, x) => s + x.sizeBytes, 0);
 
-  async function runScan(folder = root) {
+  async function runScan(rs = roots, ig = ignore) {
     setScanning(0);
     setError(null);
     try {
-      setData(await scan(folder, setScanning));
+      setData(await scan(rs, ig, setScanning));
     } catch (e) {
       setError(msg(e));
     } finally {
@@ -260,7 +270,7 @@ export default function App() {
     setDupSearch(0);
     setError(null);
     try {
-      setDups(await findDuplicates(root, setDupSearch));
+      setDups(await findDuplicates(roots, ignore, setDupSearch));
     } catch (e) {
       setError(msg(e));
     } finally {
@@ -312,9 +322,8 @@ export default function App() {
           </nav>
         )}
         <div className="folder">
-          <code title={root}>{root || "…"}</code>
-          {inTauri && <button className="link" onClick={async () => { const p = await pickFolder(); if (p) setRoot(p); }}>{t().change}</button>}
-          <button className="primary" onClick={() => runScan()} disabled={scanning != null || !root}>
+          <Folders roots={roots} ignore={ignore} disabled={scanning != null} onChange={changeFolders} />
+          <button className="primary" onClick={() => runScan()} disabled={scanning != null || !roots.length}>
             {scanning != null ? t().folders(num(scanning)) : data ? t().rescan : t().find}
           </button>
         </div>
@@ -383,7 +392,7 @@ export default function App() {
             </div>
             <section className="grid">
               {shown.length ? shown.map((p) => (
-                <ProjectCard key={p.root} p={p} root={data.root} ready={isReady(p)} busy={busy === p.root}
+                <ProjectCard key={p.root} p={p} roots={data.roots} ready={isReady(p)} busy={busy === p.root}
                   queued={queued.has(p.root)} keptAwake={keepAwake.has(p.root)} onToggleKeepAwake={toggleKeepAwake}
                   onSleep={(p) => askSleep([p])} onCancel={cancel} />
               )) : <p className="muted">{projects.length ? t().noMatch(query) : t().allAsleep}</p>}
@@ -395,7 +404,7 @@ export default function App() {
             <Burrow sleeping={[...sleeping].sort((a, b) => b.freedBytes - a.freedBytes)} waking={busy} queued={queued} onWake={doWake} onCancel={cancel} />
           </>
         ) : tab === "dups" ? (
-          <Duplicates root={root} report={dups} searching={dupSearch} removing={removing}
+          <Duplicates roots={roots} report={dups} searching={dupSearch} removing={removing}
             onSearch={searchDups} onRemove={trashCopies} />
         ) : (
           <Pantry caches={data.caches} docker={data.dockerPantry} toolchains={data.toolchains} onEmpty={clearCache} onEmptyDocker={clearDocker} onRemoveToolchain={clearToolchain} />

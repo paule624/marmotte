@@ -1,12 +1,13 @@
 import type { Project } from "./api";
-import { ago, bytes, color, daysAgo, groupBy } from "./format";
+import { ago, bytes, color, daysAgo, groupBy, shortPath } from "./format";
 import { t } from "./i18n";
 import { Marmot } from "./Marmot";
 import { Reveal, RevealIcon } from "./Reveal";
 
 interface Props {
   p: Project;
-  root: string;
+  /** The scanned folders, to show where the project sits. */
+  roots: string[];
   ready: boolean;
   busy: boolean;
   /** Waiting in line to be put to sleep. */
@@ -18,9 +19,9 @@ interface Props {
   onCancel: (root: string) => void;
 }
 
-export function ProjectCard({ p, root, ready, busy, queued, keptAwake, onToggleKeepAwake, onSleep, onCancel }: Props) {
+export function ProjectCard({ p, roots, ready, busy, queued, keptAwake, onToggleKeepAwake, onSleep, onCancel }: Props) {
   const days = daysAgo(p.lastActivity) ?? 0;
-  const rel = p.root.startsWith(root) ? p.root.slice(root.length).replace(/^\//, "") : p.root;
+  const rel = shortPath(p.root, roots);
   // A part found once can be shown in the Finder; one found several times shows the project.
   const firstPath = new Map<string, string>();
   for (const f of p.findings) if (!firstPath.has(f.ruleName)) firstPath.set(f.ruleName, f.path);
