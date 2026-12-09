@@ -1,11 +1,11 @@
 name: Release
 
-# Run it from the Actions tab (or push a tag like v0.1.0): builds the app for macOS (Apple
-# Silicon and Intel) and Linux, and attaches the installers to a draft GitHub Release named after
-# the version in src-tauri/tauri.conf.json. The tag is created when you publish the release.
+# Run it from the Actions tab: builds the app for macOS (Apple Silicon and Intel) and Linux, and
+# attaches the installers to a draft GitHub Release named after the version in
+# src-tauri/tauri.conf.json. The tag is created when you publish the release.
+# No `push: tags` trigger: publishing creates the tag, and a second build would replace the
+# published files and signatures under apps that already read the old ones.
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
