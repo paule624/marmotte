@@ -1,4 +1,6 @@
 /** What the app remembers between launches. Stored in the web view's localStorage, never in a project. */
+import type { AutoSleep } from "./autosleep";
+
 export interface Prefs {
   /** The folders to scan. Empty until the user picks or scans one. */
   roots: string[];
@@ -11,10 +13,11 @@ export interface Prefs {
   permanent: boolean;
   /** Projects the user wants kept awake: never "ready", never put to sleep by "Sleep all". */
   keepAwake: string[];
+  autoSleep: AutoSleep;
 }
 
 const KEY = "marmotte.prefs";
-const defaults: Prefs = { roots: [], ignore: [], scanned: false, threshold: 90, sortBy: "size", permanent: false, keepAwake: [] };
+const defaults: Prefs = { roots: [], ignore: [], scanned: false, threshold: 90, sortBy: "size", permanent: false, keepAwake: [], autoSleep: { on: false, days: 180 } };
 
 export function loadPrefs(): Prefs {
   try {
@@ -29,6 +32,7 @@ export function loadPrefs(): Prefs {
       ignore: list(saved.ignore),
       scanned: saved.scanned ?? !!saved.root,
       keepAwake: list(saved.keepAwake),
+      autoSleep: { ...defaults.autoSleep, ...(saved.autoSleep ?? {}) },
     };
   } catch {
     return { ...defaults };
