@@ -45,7 +45,7 @@ jobs:
       # CI already ran the tests on every PR; once more here, on one target, is enough.
       - if: runner.os == 'Linux'
         run: pnpm test
-      - uses: tauri-apps/tauri-action@v1
+      - uses: tauri-apps/tauri-action@v0  # v1: try it on a test release first
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Signs the update files (latest.json) so installed apps can update themselves.
