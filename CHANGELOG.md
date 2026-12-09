@@ -2,7 +2,7 @@
 
 All notable changes to Marmotte. Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 0.3.0 — 2026-12-09
 
 ### Added
 - **Several folders** to watch (`~/dev`, `~/Documents`, an external drive), and folders to ignore entirely.
