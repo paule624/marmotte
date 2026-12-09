@@ -9,11 +9,11 @@ import { Duplicates } from "./Duplicates";
 import { Folders } from "./Folders";
 import { History } from "./History";
 import { SleepConfirm } from "./SleepConfirm";
-import { bytes, daysAgo, msg, num } from "./format";
-import { t } from "./i18n";
+import { ago, bytes, daysAgo, msg, num } from "./format";
+import { lang, t } from "./i18n";
 import { Marmot } from "./Marmot";
 import { Pantry } from "./Pantry";
-import { checkUpdate, launchAtLogin, newlyReady, notify, setLaunchAtLogin, setTrayText, type Update } from "./desktop";
+import { checkUpdate, launchAtLogin, newlyReady, notify, onTrayAction, setLaunchAtLogin, setTrayMenu, type TrayEntry, type Update } from "./desktop";
 import { loadPrefs, matches, savePrefs } from "./prefs";
 import { ProjectCard } from "./ProjectCard";
 import "./App.css";
@@ -36,6 +36,8 @@ export default function App() {
   const [permanent, setPermanent] = useState(prefs.permanent);
   const [keepAwake, setKeepAwake] = useState<Set<string>>(new Set(prefs.keepAwake));
   const [query, setQuery] = useState("");
+  /** When the last scan finished, for the menu bar. */
+  const [scannedAt, setScannedAt] = useState<number | null>(null);
   const [hist, setHist] = useState<HistorySummary | null>(null);
   const refreshHistory = () => history().then(setHist).catch(() => {});
   const [autoSleep, setAutoSleep] = useState<AutoSleep>(prefs.autoSleep);
@@ -124,11 +126,6 @@ export default function App() {
   const ready = projects.filter(isReady);
   const readyBytes = ready.reduce((s, p) => s + p.totalBytes, 0);
   // The menu bar says what the last scan found.
-  useEffect(() => {
-    if (!data) return;
-    setTrayText(ready.length ? t().trayReady(ready.length, bytes(readyBytes)) : t().trayNothing, t().trayOpen, t().trayQuit);
-  }, [data, ready.length, readyBytes]);
-
   // After each scan, announce projects that just became ready (not when the user is looking at the window).
   useEffect(() => {
     if (!data) return;
@@ -186,11 +183,73 @@ export default function App() {
     (data?.dockerPantry ?? []).reduce((s, d) => s + d.reclaimableBytes, 0) +
     (data?.toolchains ?? []).reduce((s, x) => s + x.sizeBytes, 0);
 
+  // The menu bar menu: what can sleep (biggest first), what sleeps, the queue, quick actions and settings.
+  useEffect(() => {
+    if (!data) return;
+    const top = [...ready].sort((a, b) => b.totalBytes - a.totalBytes).slice(0, 8);
+    const asleep = [...sleeping].sort((a, b) => b.sleptAt - a.sleptAt).slice(0, 8);
+    const busyName = busy ? (data.awake.find((p) => p.root === busy)?.name ?? sleeping.find((r) => r.project === busy)?.name ?? "") : "";
+    const headline = ready.length ? t().trayReady(ready.length, bytes(readyBytes)) : t().trayNothing;
+    const entries: TrayEntry[] = [
+      { kind: "item", id: "status", text: headline, enabled: false },
+      ...(busy ? [{ kind: "item" as const, id: "busy", text: t().trayBusy(busyName, queued.size), enabled: false }] : []),
+      { kind: "separator" },
+      ...top.map((p) => ({
+        kind: "item" as const,
+        id: `win:sleep:${p.root}`,
+        text: `${p.name} · ${bytes(p.totalBytes)} · ${ago(p.lastActivity)}`,
+        enabled: busy !== p.root && !queued.has(p.root),
+      })),
+      ...(ready.length > 1 ? [{ kind: "item" as const, id: "win:sleepAll", text: t().traySleepAll(ready.length, bytes(readyBytes)) }] : []),
+      ...(top.length ? [{ kind: "separator" as const }] : []),
+      {
+        kind: "submenu",
+        text: t().trayAsleep(sleeping.length),
+        items: asleep.map((r) => ({ kind: "item" as const, id: `wake:${r.project}`, text: t().trayWake(r.name, bytes(r.freedBytes)), enabled: busy !== r.project && !queued.has(r.project) })),
+      },
+      { kind: "item", id: "win:tab:pantry", text: t().trayPantry(bytes(pantryBytes)), enabled: pantryBytes > 0 },
+      { kind: "item", id: "win:tab:history", text: t().trayReport(bytes(hist?.freedBytes ?? 0)) },
+      { kind: "separator" },
+      { kind: "item", id: "scan", text: scanning != null ? t().trayScanning : t().trayRescan(scannedAt ? new Date(scannedAt * 1000).toLocaleTimeString(lang === "fr" ? "fr-FR" : "en-US", { hour: "2-digit", minute: "2-digit" }) : ""), enabled: scanning == null },
+      { kind: "check", id: "toggle:auto", text: t().trayAuto(t().months(autoSleep.days / 30)), checked: autoSleep.on },
+      ...(atLogin != null ? [{ kind: "check" as const, id: "toggle:login", text: t().launchAtLogin, checked: atLogin }] : []),
+      { kind: "separator" },
+      { kind: "item", id: "open", text: t().trayOpen },
+      { kind: "item", id: "quit", text: t().trayQuit, accelerator: "CmdOrCtrl+Q" },
+    ];
+    setTrayMenu(entries, headline);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, ready.length, readyBytes, busy, queued, pantryBytes, hist?.freedBytes, scanning == null, scannedAt, autoSleep, atLogin]);
+
+  // Clicks in the menu bar menu. A ref keeps the handler current without listening again.
+  const trayHandler = useRef<(id: string) => void>(() => {});
+  trayHandler.current = (id: string) => {
+    if (!data) return;
+    if (id === "scan") runScan();
+    else if (id === "win:sleepAll") { setTab("awake"); askSleep(ready); }
+    else if (id.startsWith("win:sleep:")) {
+      const p = data.awake.find((x) => x.root === id.slice(10));
+      if (p) { setTab("awake"); askSleep([p]); }
+    } else if (id.startsWith("wake:")) {
+      const r = sleeping.find((x) => x.project === id.slice(5));
+      if (r) doWake(r);
+    } else if (id === "win:tab:pantry") setTab("pantry");
+    else if (id === "win:tab:history") setTab("history");
+    else if (id === "toggle:auto") setAutoSleep((a) => ({ ...a, on: !a.on }));
+    else if (id === "toggle:login" && atLogin != null) toggleLaunchAtLogin(!atLogin);
+  };
+  useEffect(() => {
+    let stop = () => {};
+    onTrayAction((id) => trayHandler.current(id)).then((s) => (stop = s));
+    return () => stop();
+  }, []);
+
   async function runScan(rs = roots, ig = ignore) {
     setScanning(0);
     setError(null);
     try {
       setData(await scan(rs, ig, setScanning));
+      setScannedAt(Math.floor(Date.now() / 1000));
     } catch (e) {
       setError(msg(e));
     } finally {

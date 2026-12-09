@@ -40,3 +40,18 @@ test("putting a project to sleep and waking it are logged", async () => {
   expect(s.events[0]).toMatchObject({ kind: "sleep", name: "app", bytes: rec.freedBytes, auto: true });
   expect(s.freedBytes).toBe(rec.freedBytes);
 });
+
+test("sleeps made before the history existed are counted once", async () => {
+  const { root, sys } = sandbox();
+  const h = await History.open(sys, join(root, "history.toml"));
+  await h.add({ at: 2000, kind: "sleep", name: "new", bytes: 5 });
+  const burrow = [
+    { name: "old", sleptAt: 1000, freedBytes: 100 },
+    { name: "new", sleptAt: 2001, freedBytes: 5 },
+  ];
+  expect(await h.backfill(burrow)).toBe(true);
+  expect(await h.backfill(burrow)).toBe(false);
+  const s = (await History.open(sys, join(root, "history.toml"))).summary();
+  expect(s.freedBytes).toBe(105);
+  expect(s.events.map((e) => e.name)).toEqual(["new", "old"]);
+});

@@ -108,10 +108,10 @@ main { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: 24px 28
 .reveal-icon { all: unset; cursor: pointer; margin-left: auto; color: var(--muted); padding: 6px; border-radius: 8px; display: grid; place-items: center; flex: none; }
 .reveal-icon:hover { color: var(--accent); background: var(--accent-soft); }
 
-.modal-backdrop { position: fixed; inset: 0; background: rgba(30, 28, 25, 0.35); display: grid; place-items: center; z-index: 50; padding: 24px; }
+.modal-backdrop { overscroll-behavior: none; position: fixed; inset: 0; background: rgba(30, 28, 25, 0.35); display: grid; place-items: center; z-index: 50; padding: 24px; }
 .modal { background: var(--card); border-radius: 16px; width: min(640px, 100%); max-height: 85vh; display: flex; flex-direction: column; padding: 20px 22px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2); }
 .modal h2 { margin: 0 0 12px; font-size: 18px; }
-.modal .plan-list { overflow: auto; display: flex; flex-direction: column; gap: 12px; margin-bottom: 8px; }
+.modal .plan-list { overflow: auto; overscroll-behavior: contain; min-height: 0; display: flex; flex-direction: column; gap: 12px; margin-bottom: 8px; }
 .modal h3 { margin: 0 0 4px; font-size: 14px; }
 .modal ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
 .modal li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 12px; align-items: center; font-size: 13px; }
