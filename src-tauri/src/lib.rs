@@ -222,8 +222,13 @@ async fn sys_dir_size(dirs: Vec<PathBuf>) -> Vec<u64> {
     blocking(move || dirs.par_iter().map(|d| dir_size(d)).collect()).await
 }
 
+/// Delete for good, or move to the Trash and return the ticket to put it back (see `trashcan`).
 #[tauri::command]
-async fn sys_remove(path: PathBuf, permanent: bool) -> Result<(), String> {
+async fn sys_remove(
+    path: PathBuf,
+    permanent: bool,
+    label: Option<String>,
+) -> Result<Option<String>, String> {
     blocking(move || {
         if permanent || cfg!(target_os = "android") {
             let is_dir = std::fs::symlink_metadata(&path)
@@ -234,14 +239,18 @@ async fn sys_remove(path: PathBuf, permanent: bool) -> Result<(), String> {
             } else {
                 std::fs::remove_file(&path)
             }
+            .map(|_| None)
             .map_err(|e| e.to_string());
         }
-        #[cfg(not(target_os = "android"))]
-        return trash::delete(&path).map_err(|e| e.to_string());
-        #[cfg(target_os = "android")]
-        unreachable!()
+        trashcan::trash(&path, label.as_deref())
     })
     .await
+}
+
+/// Put back a folder `sys_remove` moved to the Trash.
+#[tauri::command]
+async fn sys_restore(ticket: String, to: PathBuf) -> Result<(), String> {
+    blocking(move || trashcan::restore(&ticket, &to)).await
 }
 
 /// Run `cmd` in a login shell, so a GUI app finds the same PATH as a terminal (nvm, Homebrew,
@@ -291,6 +300,7 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> 
 }
 
 #[cfg(desktop)]
+mod trashcan;
 mod tray;
 
 /// The tray menu, built by the frontend (it knows the projects and the app's language).
@@ -336,6 +346,7 @@ pub fn run() {
             sys_dir_size,
             sys_hash,
             sys_remove,
+            sys_restore,
             sys_run,
             set_tray_menu
         ])

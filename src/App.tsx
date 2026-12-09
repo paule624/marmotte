@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  cleanCaches, defaultRoot, emptyDocker, findDuplicates, history, planSleep, removeDuplicate, removeToolchain, inTauri, scan, sleepProject, wakeProject,
+  cleanCaches, defaultRoot, emptyDocker, findDuplicates, history, planSleep, removeDuplicate, removeToolchain, inTauri, scan, sleepProject, undoSleep, wakeProject,
   type DuplicateGroup, type DuplicateReport, type HistorySummary, type Overview, type SleepPlan, type Project, type SleepRecord,
 } from "./api";
 import { autoSleepStep, loadPending, savePending, type AutoSleep, type Pending } from "./autosleep";
@@ -9,6 +9,7 @@ import { Duplicates } from "./Duplicates";
 import { Folders } from "./Folders";
 import { History } from "./History";
 import { SleepConfirm } from "./SleepConfirm";
+import { WakeConfirm } from "./WakeConfirm";
 import { ago, bytes, daysAgo, msg, num } from "./format";
 import { lang, t } from "./i18n";
 import { Marmot } from "./Marmot";
@@ -22,7 +23,13 @@ const thresholds = [30, 90, 180];
 /** While the app sits in the menu bar, it looks again this often. */
 const RESCAN_EVERY_MS = 6 * 60 * 60 * 1000;
 type Tab = "awake" | "asleep" | "pantry" | "dups" | "history";
-type Log = { root: string; name: string; lines: string[]; error?: string; done?: boolean };
+type Log = { root: string; name: string; lines: string[]; error?: string; done?: boolean; record?: SleepRecord };
+
+/** A just-woken project, enough to put it back to sleep: the engine scans its folder again anyway. */
+const asProject = (r: SleepRecord): Project => ({
+  root: r.project, name: r.name, isGit: false, worktreeOf: null, lastActivity: null,
+  ecosystems: r.ecosystems, findings: [], docker: null, totalBytes: r.freedBytes, wake: r.wake,
+});
 
 export default function App() {
   const [prefs] = useState(loadPrefs);
@@ -60,6 +67,7 @@ export default function App() {
   const [dupSearch, setDupSearch] = useState<number | null>(null);
   const [removing, setRemoving] = useState<Set<string>>(new Set());
   /** Projects waiting for the user to confirm, with their dry run once done. */
+  const [wakeAsk, setWakeAsk] = useState<SleepRecord | null>(null);
   const [confirm, setConfirm] = useState<{ projects: Project[]; plans: SleepPlan[] | null; error: string | null } | null>(null);
 
   // A folder scanned before is scanned again at launch; the first time, the app waits for a click.
@@ -232,7 +240,7 @@ export default function App() {
       if (p) { setTab("awake"); askSleep([p]); }
     } else if (id.startsWith("wake:")) {
       const r = sleeping.find((x) => x.project === id.slice(5));
-      if (r) doWake(r);
+      if (r) { setTab("asleep"); setWakeAsk(r); }
     } else if (id === "win:tab:pantry") setTab("pantry");
     else if (id === "win:tab:history") setTab("history");
     else if (id === "toggle:auto") setAutoSleep((a) => ({ ...a, on: !a.on }));
@@ -323,13 +331,28 @@ export default function App() {
 
   function doWake(r: SleepRecord) {
     enqueue(r.project, async () => {
-      setLog({ root: r.project, name: r.name, lines: [] });
+      setLog({ root: r.project, name: r.name, lines: [], record: r });
       try {
         await wakeProject(r.project, (line) => setLog((l) => l && { ...l, lines: [...l.lines, line] }));
         setLog((l) => l && { ...l, done: true });
         setData((d) => d && { ...d, sleeping: d.sleeping.filter((x) => x.project !== r.project) });
       } catch (e) {
         setLog((l) => l && { ...l, error: msg(e) });
+      }
+    });
+  }
+
+  /** Put the folders back from the Trash: instant, nothing to reinstall. */
+  function doUndo(r: SleepRecord) {
+    enqueue(r.project, async () => {
+      try {
+        await undoSleep(r.project);
+        setData((d) => d && { ...d, sleeping: d.sleeping.filter((x) => x.project !== r.project) });
+        setLog({ root: r.project, name: r.name, lines: [t().undone], done: true, record: r });
+        runScan();
+      } catch (e) {
+        setError(`${r.name}: ${msg(e)}`);
+        runScan();
       }
     });
   }
@@ -447,7 +470,14 @@ export default function App() {
           <div className={`log-panel ${log.error ? "failed" : ""}`}>
             <div className="log-head">
               <strong>{log.error ? t().didntWake(log.name) : log.done ? t().isAwake(log.name) : t().wakingName(log.name)}</strong>
-              {(log.done || log.error) && <button className="link" onClick={() => setLog(null)}>{t().close}</button>}
+              {(log.done || log.error) && (
+                <span className="log-actions">
+                  {log.done && log.record && (
+                    <button className="link" onClick={() => { askSleep([asProject(log.record!)]); setLog(null); }}>{t().sleepAgain}</button>
+                  )}
+                  <button className="link" onClick={() => setLog(null)}>{t().close}</button>
+                </span>
+              )}
             </div>
             <pre>{[...log.lines, log.error].filter(Boolean).join("\n")}</pre>
           </div>
@@ -498,7 +528,7 @@ export default function App() {
         ) : tab === "asleep" ? (
           <>
             {sleeping.length > 0 && <p className="muted small">{t().trashHint}</p>}
-            <Burrow sleeping={[...sleeping].sort((a, b) => b.freedBytes - a.freedBytes)} waking={busy} queued={queued} onWake={doWake} onCancel={cancel} />
+            <Burrow sleeping={[...sleeping].sort((a, b) => b.freedBytes - a.freedBytes)} waking={busy} queued={queued} onWake={setWakeAsk} onCancel={cancel} onUndo={doUndo} />
           </>
         ) : tab === "history" ? (
           <History h={hist} />
@@ -509,6 +539,11 @@ export default function App() {
           <Pantry caches={data.caches} docker={data.dockerPantry} toolchains={data.toolchains} onEmpty={clearCache} onEmptyDocker={clearDocker} onRemoveToolchain={clearToolchain} />
         )}
       </main>
+
+      {wakeAsk && (
+        <WakeConfirm record={wakeAsk} onCancel={() => setWakeAsk(null)}
+          onConfirm={() => { doWake(wakeAsk); setWakeAsk(null); }} />
+      )}
 
       {confirm && (
         <SleepConfirm plans={confirm.plans} error={confirm.error} permanent={permanent}

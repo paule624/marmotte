@@ -68,7 +68,21 @@ export function nodeSys(home: string, dataDir: string, os = "linux"): Sys {
     },
     rename: (a, b) => fs.rename(a, b),
     dirSize: (dirs) => Promise.all(dirs.map(size)),
-    remove: (p) => fs.rm(p, { recursive: true }),
+    // The Trash is a folder in dataDir; the ticket is where the item landed, as on macOS.
+    remove: async (p, permanent) => {
+      if (permanent) {
+        await fs.rm(p, { recursive: true });
+        return null;
+      }
+      const to = join(dataDir, ".Trash", `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+      await fs.mkdir(dirname(to), { recursive: true });
+      await fs.rename(p, to);
+      return to;
+    },
+    restore: async (ticket, to) => {
+      if (await fs.lstat(to).catch(() => null)) throw new Error(`${to} already exists`);
+      await fs.rename(ticket, to);
+    },
     run: (cmd, cwd, onLine) =>
       new Promise((resolve) => {
         const child = spawn("/bin/sh", ["-c", onLine ? `${cmd} 2>&1` : cmd], { cwd: cwd ?? undefined });

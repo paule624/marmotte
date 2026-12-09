@@ -2,6 +2,17 @@
 
 All notable changes to Marmotte. Versions follow [semantic versioning](https://semver.org).
 
+## 0.4.0 — 2026-12-09
+
+### Added
+- A **preview before every wake-up**: the commands that will run and what they download again. Cancel if you clicked by mistake.
+- **Put back to sleep** right after a wake-up, from the wake-up panel.
+- **Restore from Trash**: undo a sleep in a second, folders come back from the Trash with nothing to reinstall (as long as the Trash isn't emptied).
+
+### Changed
+- On macOS, folders go to the Trash with the system API (no more request to control Finder), under a readable name: `my-app · apps › web › .next`.
+- Faster CI and releases; Dependabot keeps dependencies fresh.
+
 ## 0.3.0 — 2026-12-09
 
 ### Added
