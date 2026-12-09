@@ -39,6 +39,19 @@ Cleaners (`npkill`, `kondo`, DaisyDisk, CleanMyMac) answer "what takes up space?
 - **The Pantry** holds what belongs to no project: global caches, Docker build cache, Node, Python (pyenv, uv) and Rust (rustup) versions no project or virtualenv uses, iOS simulators whose runtime is gone, simulator runtimes older than the newest of their platform, Android emulator images no emulator uses.
 - **Waking up**, which no other tool does: Marmotte picks the right command from the lockfiles (`pnpm-lock.yaml` → `pnpm install`, `uv.lock` → `uv sync`…) and runs it in your login shell, with your PATH.
 
+## Screenshots
+
+| | |
+|---|---|
+| ![Awake: the projects you can put to sleep, with what each one frees and the command that wakes it](docs/screenshots/awake.png) | ![Before a sleep: every folder that goes, and how it comes back](docs/screenshots/sleep-preview.png) |
+| **Awake**: idle projects, what each frees, how it wakes up | **Before a sleep**: every folder that goes, and the wake-up command |
+| ![Asleep: a project put to sleep, restorable from the Trash or woken up](docs/screenshots/asleep.png) | ![Pantry: global caches, Docker, simulators and unused tool versions](docs/screenshots/pantry.png) |
+| **Asleep**: restore from the Trash in a second, or wake up | **Pantry**: caches, Docker, simulators, old Node and Python versions |
+
+![Report: space freed month by month, and a journal of every action](docs/screenshots/report.png)
+
+Demo data. Screens taken from `pnpm dev`, which runs the interface in a browser on made-up projects.
+
 ## Every day
 
 - **Lives in the menu bar**: closing the window keeps Marmotte in the menu bar. It looks again every 6 hours and notifies you when projects can go to sleep. It can open at login, and it updates itself from GitHub releases.
