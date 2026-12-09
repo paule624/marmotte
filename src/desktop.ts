@@ -87,9 +87,12 @@ export async function checkUpdate(): Promise<Update | null> {
     return {
       version: u.version,
       install: async (onProgress) => {
+        // Ask again right before installing: the files may have changed since the first check
+        // (hours ago), and an old signature with new files fails verification.
+        const fresh = (await check()) ?? u;
         let total = 0;
         let got = 0;
-        await u.downloadAndInstall((e) => {
+        await fresh.downloadAndInstall((e) => {
           if (e.event === "Started") total = e.data.contentLength ?? 0;
           else if (e.event === "Progress") {
             got += e.data.chunkLength;
