@@ -2,6 +2,11 @@
 
 All notable changes to Marmotte. Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+### Changed
+- A new version is announced by a notification and at the top of the menu bar menu, where it installs in one click; Marmotte looks for one every 6 hours, not only at launch.
+
 ## 0.4.0 — 2026-12-09
 
 ### Added
