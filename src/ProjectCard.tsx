@@ -11,11 +11,14 @@ interface Props {
   busy: boolean;
   /** Waiting in line to be put to sleep. */
   queued: boolean;
+  /** The user asked to keep this project awake: it is never "ready". */
+  keptAwake: boolean;
+  onToggleKeepAwake: (root: string) => void;
   onSleep: (p: Project) => void;
   onCancel: (root: string) => void;
 }
 
-export function ProjectCard({ p, root, ready, busy, queued, onSleep, onCancel }: Props) {
+export function ProjectCard({ p, root, ready, busy, queued, keptAwake, onToggleKeepAwake, onSleep, onCancel }: Props) {
   const days = daysAgo(p.lastActivity) ?? 0;
   const rel = p.root.startsWith(root) ? p.root.slice(root.length).replace(/^\//, "") : p.root;
   // A part found once can be shown in the Finder; one found several times shows the project.
@@ -36,6 +39,8 @@ export function ProjectCard({ p, root, ready, busy, queued, onSleep, onCancel }:
             ? <div className="small ellipsis muted" title={rel}>{t().worktreeOf(p.worktreeOf)}</div>
             : rel !== p.name && <div className="muted small ellipsis">{rel}</div>}
         </div>
+        <button className={`pin ${keptAwake ? "on" : ""}`} title={keptAwake ? t().stopKeepAwake : t().keepAwake}
+          aria-pressed={keptAwake} onClick={() => onToggleKeepAwake(p.root)}>{keptAwake ? "☀︎" : "☼"}</button>
         <RevealIcon path={p.root} />
       </header>
       <div className="weight">{bytes(p.totalBytes)}</div>
@@ -59,7 +64,7 @@ export function ProjectCard({ p, root, ready, busy, queued, onSleep, onCancel }:
       <footer>
         <div className="meta small">
           <span className={ready ? "sleepy-text" : "muted"}>
-            {p.isGit ? t().lastCommit : t().modified} {ago(p.lastActivity)}{days >= 365 && t().cobwebs}
+            {p.isGit ? t().lastCommit : t().modified} {ago(p.lastActivity)}{days >= 365 && t().cobwebs}{keptAwake && <> · {t().keptAwake}</>}
           </span>
           <span className="muted ellipsis" title={p.wake.map((c) => `${c.run}  (${c.cwd})`).join("\n")}>
             {wake.length ? <>{t().wakesWith} {wake.map((w, i) => (
