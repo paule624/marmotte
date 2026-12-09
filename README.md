@@ -89,6 +89,12 @@ pnpm dev                    # the UI alone, in a browser, with demo data
 pnpm test                   # the engine's tests (Node, no Tauri needed)
 ```
 
+## Architecture
+
+![Marmotte's architecture: the React UI drives a TypeScript engine, which matches folders against the TOML recipes and asks small Rust commands to list, size, trash and run](docs/architecture.svg)
+
+The interface and every rule live in TypeScript; Rust only does what a web view can't (list and size folders, use the system Trash, run commands). Drawn with [Archify](https://github.com/tt-a1i/archify) from [`docs/architecture.archify.json`](docs/architecture.archify.json), where each block points to its source lines.
+
 ## Layout
 
 ```

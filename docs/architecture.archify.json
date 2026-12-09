@@ -1,0 +1,332 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Marmotte: how a project goes to sleep and wakes up",
+    "output": "architecture.html",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "repository": {
+      "url": "https://github.com/paule624/marmotte",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "ea7236697f7bbcff66930ad50c8f2d8913d0c63a"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "you",
+      "type": "external",
+      "label": "You",
+      "sublabel": "pick, confirm, wake"
+    },
+    {
+      "id": "ui",
+      "type": "frontend",
+      "label": "React UI",
+      "sublabel": "window: Awake, Asleep, Pantry",
+      "sources": [
+        {
+          "path": "src/App.tsx",
+          "line": 344,
+          "end_line": 371,
+          "label": "askSleep, confirmSleep"
+        }
+      ]
+    },
+    {
+      "id": "tray",
+      "type": "frontend",
+      "label": "Menu bar tray",
+      "sublabel": "built by the UI, Rust tray icon",
+      "sources": [
+        {
+          "path": "src-tauri/src/tray.rs",
+          "line": 131,
+          "end_line": 140,
+          "label": "set_menu"
+        },
+        {
+          "path": "src/desktop.ts",
+          "line": 11,
+          "end_line": 15,
+          "label": "setTrayMenu"
+        }
+      ]
+    },
+    {
+      "id": "engine",
+      "type": "backend",
+      "label": "TypeScript engine",
+      "sublabel": "scan, plan, sleep, wake, pantry",
+      "sources": [
+        {
+          "path": "src/core/engine.ts",
+          "line": 42,
+          "end_line": 182,
+          "label": "Engine"
+        },
+        {
+          "path": "src/api.ts",
+          "line": 29,
+          "end_line": 29,
+          "label": "getEngine"
+        }
+      ]
+    },
+    {
+      "id": "recipes",
+      "type": "database",
+      "label": "TOML recipes",
+      "sublabel": "rules/*.toml, bundled at build",
+      "sources": [
+        {
+          "path": "src/core/rules.ts",
+          "line": 1,
+          "end_line": 3,
+          "label": "imports the recipes"
+        },
+        {
+          "path": "src/core/rules.ts",
+          "line": 110,
+          "end_line": 128,
+          "label": "matchProjectDir"
+        }
+      ]
+    },
+    {
+      "id": "state",
+      "type": "database",
+      "label": "burrow.toml, history.toml",
+      "sublabel": "app data folder",
+      "sources": [
+        {
+          "path": "src/core/engine.ts",
+          "line": 52,
+          "end_line": 60,
+          "label": "burrow.toml"
+        },
+        {
+          "path": "src/core/engine.ts",
+          "line": 117,
+          "end_line": 117,
+          "label": "history.toml"
+        },
+        {
+          "path": "src/core/sleep.ts",
+          "line": 117,
+          "end_line": 120,
+          "label": "Burrow.save"
+        }
+      ]
+    },
+    {
+      "id": "rust",
+      "type": "backend",
+      "label": "Rust commands",
+      "sublabel": "list, size, trash, run",
+      "sources": [
+        {
+          "path": "src/tauri-sys.ts",
+          "line": 5,
+          "end_line": 27,
+          "label": "Sys over invoke"
+        },
+        {
+          "path": "src-tauri/src/lib.rs",
+          "line": 383,
+          "end_line": 400,
+          "label": "command handlers"
+        }
+      ]
+    },
+    {
+      "id": "disk",
+      "type": "external",
+      "label": "Your projects",
+      "sublabel": "node_modules, target, .venv",
+      "sources": [
+        {
+          "path": "src-tauri/src/lib.rs",
+          "line": 91,
+          "end_line": 120,
+          "label": "sys_list"
+        },
+        {
+          "path": "src-tauri/src/lib.rs",
+          "line": 231,
+          "end_line": 233,
+          "label": "sys_dir_size"
+        }
+      ]
+    },
+    {
+      "id": "trash",
+      "type": "external",
+      "label": "System Trash",
+      "sublabel": "macOS, Recycle Bin, freedesktop",
+      "sources": [
+        {
+          "path": "src-tauri/src/trashcan.rs",
+          "line": 13,
+          "end_line": 66,
+          "label": "macOS trash, restore, purge"
+        },
+        {
+          "path": "src-tauri/src/trashcan.rs",
+          "line": 79,
+          "end_line": 113,
+          "label": "Linux and Windows"
+        }
+      ]
+    },
+    {
+      "id": "shell",
+      "type": "external",
+      "label": "Login shell / PowerShell",
+      "sublabel": "pnpm install, uv sync",
+      "sources": [
+        {
+          "path": "src-tauri/src/lib.rs",
+          "line": 275,
+          "end_line": 300,
+          "label": "shell per OS"
+        },
+        {
+          "path": "src/core/sleep.ts",
+          "line": 247,
+          "end_line": 256,
+          "label": "wake runs the plan"
+        }
+      ]
+    },
+    {
+      "id": "github",
+      "type": "cloud",
+      "label": "GitHub Releases",
+      "sublabel": "signed latest.json",
+      "sources": [
+        {
+          "path": "src-tauri/tauri.conf.json",
+          "line": 39,
+          "end_line": 44,
+          "label": "updater endpoint"
+        },
+        {
+          "path": "src/desktop.ts",
+          "line": 81,
+          "end_line": 106,
+          "label": "checkUpdate"
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Marmotte app (Tauri v2)",
+      "wraps": [
+        "ui",
+        "tray",
+        "engine",
+        "recipes",
+        "rust"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "you-ui",
+      "from": "you",
+      "to": "ui",
+      "label": "clicks",
+      "variant": "emphasis"
+    },
+    {
+      "id": "tray-ui",
+      "from": "tray",
+      "to": "ui",
+      "label": "menu actions"
+    },
+    {
+      "id": "ui-engine",
+      "from": "ui",
+      "to": "engine",
+      "label": "api.ts",
+      "variant": "emphasis"
+    },
+    {
+      "id": "engine-recipes",
+      "from": "engine",
+      "to": "recipes",
+      "label": "match folders"
+    },
+    {
+      "id": "engine-state",
+      "from": "engine",
+      "to": "state",
+      "label": "remember sleeps"
+    },
+    {
+      "id": "engine-rust",
+      "from": "engine",
+      "to": "rust",
+      "label": "Sys via invoke",
+      "variant": "emphasis"
+    },
+    {
+      "id": "rust-disk",
+      "from": "rust",
+      "to": "disk",
+      "label": "list, size"
+    },
+    {
+      "id": "rust-trash",
+      "from": "rust",
+      "to": "trash",
+      "label": "move, restore, purge"
+    },
+    {
+      "id": "rust-shell",
+      "from": "rust",
+      "to": "shell",
+      "label": "wake commands"
+    },
+    {
+      "id": "ui-github",
+      "from": "ui",
+      "to": "github",
+      "label": "check, install",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Sleep",
+      "items": [
+        "The engine scans the project again and checks every folder against the recipes",
+        "Folders go to the Trash; burrow.toml keeps the ticket and the wake-up commands"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Wake up",
+      "items": [
+        "Restore from Trash puts the folders back as they were",
+        "Wake up runs pnpm install, uv sync… in your shell"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Never touched",
+      "items": [
+        "Hidden tool folders in your home (~/.nvm, ~/.cargo)",
+        "Global installs (lib/node_modules)"
+      ]
+    }
+  ]
+}
