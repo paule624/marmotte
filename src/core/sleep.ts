@@ -131,7 +131,9 @@ export async function sleep(
   rules: Rules = builtinRules(),
 ): Promise<SleepRecord> {
   let plan = await wakePlan(sys, project, rules);
-  const outcomes = await clean(sys, project.findings.map((f) => f.path), permanent, rules);
+  // In the Trash: "my-app · apps › web › .next" rather than a hidden, anonymous ".next".
+  const label = (p: string) => `${project.name} · ${path.relative(project.root, p).split("/").join(" › ")}`;
+  const outcomes = await clean(sys, project.findings.map((f) => f.path), permanent, rules, label);
   const removed = outcomes.filter((o) => o.ok).map((o) => o.path);
   const trashed = outcomes.flatMap((o) => (o.ok && o.trashed ? [{ path: o.path, ticket: o.trashed }] : []));
   const errors = outcomes.flatMap((o) => (o.error ? [o.error] : []));

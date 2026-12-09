@@ -5,15 +5,39 @@
 use std::path::Path;
 
 /// Move `path` to the Trash. Returns the ticket to put it back, when the system tells us.
+///
+/// On macOS the item is first renamed to `label` ("my-app · apps › web › .next"): in the Trash,
+/// a bare `node_modules` says nothing, and Finder hides names starting with a dot (`.next`,
+/// `.venv`), so they would look gone. `restore` puts the original name back.
 #[cfg(target_os = "macos")]
-pub fn trash(path: &Path) -> Result<Option<String>, String> {
+pub fn trash(path: &Path, label: Option<&str>) -> Result<Option<String>, String> {
     use objc2_foundation::{NSFileManager, NSString, NSURL};
-    let url = NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()));
+    let labelled = label.and_then(|l| labelled(path, l));
+    let target = match &labelled {
+        Some(l) if std::fs::rename(path, l).is_ok() => l.as_path(),
+        _ => path,
+    };
+    let url = NSURL::fileURLWithPath(&NSString::from_str(&target.to_string_lossy()));
     let mut landed = None;
-    NSFileManager::defaultManager()
+    if let Err(e) = NSFileManager::defaultManager()
         .trashItemAtURL_resultingItemURL_error(&url, Some(&mut landed))
-        .map_err(|e| e.localizedDescription().to_string())?;
+    {
+        if target != path {
+            let _ = std::fs::rename(target, path);
+        }
+        return Err(e.localizedDescription().to_string());
+    }
     Ok(landed.and_then(|u| u.path()).map(|p| p.to_string()))
+}
+
+/// `path` renamed to `label` in the same folder, or None if the label is unusable or taken.
+#[cfg(target_os = "macos")]
+fn labelled(path: &Path, label: &str) -> Option<std::path::PathBuf> {
+    if label.is_empty() || label.contains('/') || label.starts_with('.') {
+        return None;
+    }
+    let l = path.parent()?.join(label);
+    (!l.exists()).then_some(l)
 }
 
 /// Put a folder back where it was. Refuses if something already sits there.
@@ -30,7 +54,7 @@ pub fn restore(ticket: &str, to: &Path) -> Result<(), String> {
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "freebsd"))]
-pub fn trash(path: &Path) -> Result<Option<String>, String> {
+pub fn trash(path: &Path, _label: Option<&str>) -> Result<Option<String>, String> {
     trash::delete(path).map_err(|e| e.to_string())?;
     // The Trash entry for this path, the most recent one if it was trashed before.
     let item = trash::os_limited::list()
@@ -60,7 +84,7 @@ pub fn restore(ticket: &str, to: &Path) -> Result<(), String> {
     target_os = "windows",
     target_os = "freebsd"
 )))]
-pub fn trash(path: &Path) -> Result<Option<String>, String> {
+pub fn trash(path: &Path, _label: Option<&str>) -> Result<Option<String>, String> {
     let _ = path;
     Err("no Trash on this system".into())
 }

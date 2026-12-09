@@ -224,7 +224,11 @@ async fn sys_dir_size(dirs: Vec<PathBuf>) -> Vec<u64> {
 
 /// Delete for good, or move to the Trash and return the ticket to put it back (see `trashcan`).
 #[tauri::command]
-async fn sys_remove(path: PathBuf, permanent: bool) -> Result<Option<String>, String> {
+async fn sys_remove(
+    path: PathBuf,
+    permanent: bool,
+    label: Option<String>,
+) -> Result<Option<String>, String> {
     blocking(move || {
         if permanent || cfg!(target_os = "android") {
             let is_dir = std::fs::symlink_metadata(&path)
@@ -238,7 +242,7 @@ async fn sys_remove(path: PathBuf, permanent: bool) -> Result<Option<String>, St
             .map(|_| None)
             .map_err(|e| e.to_string());
         }
-        trashcan::trash(&path)
+        trashcan::trash(&path, label.as_deref())
     })
     .await
 }

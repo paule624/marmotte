@@ -20,12 +20,14 @@ export async function clean(
   paths: string[],
   permanent: boolean,
   rules: Rules = builtinRules(),
+  /** A readable name for each folder in the Trash (see `Sys.remove`). */
+  label: (p: string) => string | undefined = () => undefined,
 ): Promise<CleanOutcome[]> {
   const out: CleanOutcome[] = [];
   for (const p of paths) {
     try {
       await check(sys, rules, p);
-      const trashed = await sys.remove(p, permanent || sys.os === "android");
+      const trashed = await sys.remove(p, permanent || sys.os === "android", label(p));
       out.push({ path: p, ok: true, error: null, trashed });
     } catch (e) {
       out.push({ path: p, ok: false, error: String(e instanceof Error ? e.message : e) });

@@ -49,8 +49,9 @@ export interface Sys {
   /**
    * Move a folder or a file to the Trash, or delete it for good. Throws on failure. Returns a
    * ticket for `restore` when it went to the Trash and the system says where (null otherwise).
+   * `label`: a readable name for it in the Trash, where the system supports it (macOS).
    */
-  remove(path: string, permanent: boolean): Promise<string | null>;
+  remove(path: string, permanent: boolean, label?: string): Promise<string | null>;
   /** Put back from the Trash what `remove` moved there, at `to`. Throws if `to` exists. */
   restore(ticket: string, to: string): Promise<void>;
   /**
