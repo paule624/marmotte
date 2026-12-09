@@ -2,6 +2,11 @@
 
 All notable changes to Marmotte. Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+- **Put several projects to sleep at once**: tick their cards, then "Put the N chosen to sleep", idle or not. One preview lists them all.
+
 ## 0.6.0 — 2026-12-09
 
 ### Added

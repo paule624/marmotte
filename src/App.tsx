@@ -162,6 +162,15 @@ export default function App() {
     [data, sortBy],
   );
   const ready = projects.filter(isReady);
+  // Projects ticked on their card, to put to sleep together (whether idle or not).
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const selection = projects.filter((p) => selected.has(p.root) && !queued.has(p.root) && busy !== p.root);
+  const toggleSelect = (root: string) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (!next.delete(root)) next.add(root);
+      return next;
+    });
   const readyBytes = ready.reduce((s, p) => s + p.totalBytes, 0);
   // The menu bar says what the last scan found.
   // After each scan, announce projects that just became ready (not when the user is looking at the window).
@@ -358,6 +367,7 @@ export default function App() {
     if (!confirm) return;
     for (const p of confirm.projects) doSleep(p);
     setConfirm(null);
+    setSelected(new Set());
   }
 
   function sleepAll() {
@@ -539,9 +549,18 @@ export default function App() {
                   </span>
                 </div>
               </div>
-              <button className="primary big" disabled={!ready.some((p) => !queued.has(p.root) && busy !== p.root)} onClick={sleepAll}>
-                {t().sleepAll(ready.length)}
-              </button>
+              {selection.length ? (
+                <div className="selection-actions">
+                  <button className="link small" onClick={() => setSelected(new Set())}>{t().clearSelection}</button>
+                  <button className="primary big" onClick={() => askSleep(selection)}>
+                    {t().sleepSelected(selection.length, bytes(selection.reduce((s, p) => s + p.totalBytes, 0)))}
+                  </button>
+                </div>
+              ) : (
+                <button className="primary big" disabled={!ready.some((p) => !queued.has(p.root) && busy !== p.root)} onClick={sleepAll}>
+                  {t().sleepAll(ready.length)}
+                </button>
+              )}
             </section>
             <div className="sortbar small muted">
               <input className="search" type="search" placeholder={t().search} value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -556,6 +575,7 @@ export default function App() {
               {shown.length ? shown.map((p) => (
                 <ProjectCard key={p.root} p={p} roots={data.roots} ready={isReady(p)} busy={busy === p.root}
                   queued={queued.has(p.root)} keptAwake={keepAwake.has(p.root)} sleepsSoon={p.root in pending} onToggleKeepAwake={toggleKeepAwake}
+                  selected={selected.has(p.root)} onSelect={toggleSelect}
                   onSleep={(p) => askSleep([p])} onCancel={cancel} />
               )) : <p className="muted">{projects.length ? t().noMatch(query) : t().allAsleep}</p>}
             </section>
