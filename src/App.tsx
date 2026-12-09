@@ -10,7 +10,7 @@ import { bytes, daysAgo, msg, num } from "./format";
 import { t } from "./i18n";
 import { Marmot } from "./Marmot";
 import { Pantry } from "./Pantry";
-import { launchAtLogin, newlyReady, notify, setLaunchAtLogin, setTrayText } from "./desktop";
+import { checkUpdate, launchAtLogin, newlyReady, notify, setLaunchAtLogin, setTrayText, type Update } from "./desktop";
 import { loadPrefs, matches, savePrefs } from "./prefs";
 import { ProjectCard } from "./ProjectCard";
 import "./App.css";
@@ -34,6 +34,9 @@ export default function App() {
   const [query, setQuery] = useState("");
   /** Launch at login: null where the platform can't do it (or in the browser demo). */
   const [atLogin, setAtLogin] = useState<boolean | null>(null);
+  const [update, setUpdate] = useState<Update | null>(null);
+  /** Download progress of the update, in percent; null before it starts or when the size is unknown. */
+  const [installing, setInstalling] = useState<{ pct: number | null } | null>(null);
   /** The project being put to sleep or woken up right now. */
   const [busy, setBusy] = useState<string | null>(null);
   /** Projects waiting their turn: one sleeps or wakes at a time, the others wait in line. */
@@ -61,7 +64,19 @@ export default function App() {
 
   useEffect(() => {
     launchAtLogin().then(setAtLogin);
+    checkUpdate().then(setUpdate);
   }, []);
+
+  async function installUpdate() {
+    if (!update) return;
+    setInstalling({ pct: null });
+    try {
+      await update.install((pct) => setInstalling({ pct }));
+    } catch (e) {
+      setInstalling(null);
+      setError(msg(e));
+    }
+  }
 
   async function toggleLaunchAtLogin(on: boolean) {
     try {
@@ -306,6 +321,20 @@ export default function App() {
       </header>
 
       <main>
+        {update && (
+          <div className="update-bar">
+            <span>{t().updateReady(update.version)}</span>
+            {installing ? (
+              <span className="muted">{installing.pct == null ? t().updating : t().updatingPct(installing.pct)}</span>
+            ) : (
+              <span>
+                <button className="link" onClick={() => setUpdate(null)}>{t().later}</button>
+                <button className="primary" onClick={installUpdate}>{t().installUpdate}</button>
+              </span>
+            )}
+          </div>
+        )}
+
         {error && <pre className="error" onClick={() => setError(null)}>{error}</pre>}
 
         {log && (

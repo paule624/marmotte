@@ -125,3 +125,5 @@ main { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: 24px 28
 .card .pin { background: transparent; color: var(--muted); padding: 2px 6px; font-size: 16px; line-height: 1; border-radius: 6px; }
 .card .pin:hover { background: #0000000d; }
 .card .pin.on { color: #d99a1e; }
+.update-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #eef0fa; border: 1px solid #d5d9f0; border-radius: 10px; padding: 8px 8px 8px 14px; margin-bottom: 14px; }
+.update-bar span { display: inline-flex; align-items: center; gap: 10px; }

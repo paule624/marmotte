@@ -56,3 +56,37 @@ export function newlyReady(readyRoots: string[]): string[] {
   }
   return fresh;
 }
+
+export interface Update {
+  version: string;
+  /** Downloads, installs and restarts the app. */
+  install: (onProgress: (pct: number | null) => void) => Promise<void>;
+}
+
+/** A newer signed release on GitHub, if any. Never throws: no network means no update. */
+export async function checkUpdate(): Promise<Update | null> {
+  if (!inTauri) return null;
+  try {
+    const { check } = await import("@tauri-apps/plugin-updater");
+    const u = await check();
+    if (!u) return null;
+    return {
+      version: u.version,
+      install: async (onProgress) => {
+        let total = 0;
+        let got = 0;
+        await u.downloadAndInstall((e) => {
+          if (e.event === "Started") total = e.data.contentLength ?? 0;
+          else if (e.event === "Progress") {
+            got += e.data.chunkLength;
+            onProgress(total ? Math.round((got / total) * 100) : null);
+          }
+        });
+        const { relaunch } = await import("@tauri-apps/plugin-process");
+        await relaunch();
+      },
+    };
+  } catch {
+    return null;
+  }
+}
