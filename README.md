@@ -18,7 +18,9 @@ Open source, macOS and Linux (Android experimental), extended through TOML recip
 With [Homebrew](https://brew.sh) on macOS:
 
 ```sh
-brew install --cask paule624/tap/marmotte
+brew tap paule624/tap
+brew trust paule624/tap   # Homebrew 7 asks you to trust a third-party tap once
+brew install --cask marmotte
 ```
 
 Or get the latest version from [Releases](https://github.com/paule624/marmotte/releases/latest):
