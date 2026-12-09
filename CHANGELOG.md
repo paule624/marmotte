@@ -2,7 +2,7 @@
 
 All notable changes to Marmotte. Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 0.5.0 — 2026-12-09
 
 ### Added
 - **Marmotte empties its own Trash** after 30 days (7, 90 or never in the footer): the space really comes back, and nothing else in your Trash is touched. Until then, the Asleep tab shows how long a sleep can still be undone.
