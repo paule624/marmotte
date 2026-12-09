@@ -3,13 +3,13 @@
 [![CI](https://github.com/paule624/marmotte/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/paule624/marmotte/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/paule624/marmotte)](https://github.com/paule624/marmotte/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-![macOS | Linux](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux-lightgrey)
+![macOS | Windows | Linux](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey)
 
 **Put the dev projects you're not working on to sleep. Wake them up when you need them.**
 
 You have 40 projects in `~/dev` and you work on 4. The other 36 still hold their `node_modules`, `target`, `.venv`, `Pods` and `build` folders: tens of gigabytes. Marmotte finds them, checks when you last touched each one (last commit or checkout), and offers to **put them to sleep**: their regenerable folders go to the Trash, and Marmotte remembers the command that brings them back (`pnpm install`, `uv sync`, `pod install`…). The day you return to a project, **Wake up** runs those commands for you.
 
-Open source, macOS and Linux (Android experimental), extended through TOML recipes.
+Open source, macOS, Windows and Linux (Android experimental), extended through TOML recipes.
 
 ![Marmotte: find idle projects, put them to sleep, see what you freed](docs/demo.gif)
 
@@ -21,9 +21,10 @@ Get the latest version from [Releases](https://github.com/paule624/marmotte/rele
 |---|---|
 | macOS, Apple chip | `Marmotte_<version>_aarch64.dmg` |
 | macOS, Intel | `Marmotte_<version>_x64.dmg` |
+| Windows | `Marmotte_<version>_x64-setup.exe` (or the `.msi`) |
 | Linux | `.AppImage`, `.deb` or `.rpm` |
 
-The macOS app is not notarized yet: the first time, right-click it → **Open**. From v0.2 on, Marmotte updates itself.
+The macOS app is not notarized yet: the first time, right-click it → **Open**. The Windows installer is not signed yet: if SmartScreen warns, click **More info** → **Run anyway**. From v0.2 on, Marmotte updates itself (Windows: from the `-setup.exe` install).
 
 ## What makes it different
 
@@ -61,7 +62,7 @@ Cleaners (`npkill`, `kondo`, DaisyDisk, CleanMyMac) answer "what takes up space?
 | macOS | ✅ v0.1. Grant "Full Disk Access" if you also want the caches in `~/Library` |
 | Linux | ✅ v0.1, freedesktop Trash |
 | Android | 🧪 experimental: shared storage only ("All files access" permission), no Trash. See [ADR 0001](docs/adr/0001-tauri-v2-with-a-separate-rust-core.md) |
-| Windows | Likely, untested: recipes have no Windows paths yet |
+| Windows | 🧪 new in v0.6: Recycle Bin, caches in `AppData`, wake commands run in PowerShell |
 
 ## Run it locally
 

@@ -93,8 +93,8 @@ safety = "safe"
 wake = [
   { if = "uv.lock", run = "uv sync" },
   { if = "poetry.lock", run = "poetry install" },
-  { if = "requirements.txt", run = "python3 -m venv .venv && .venv/bin/pip install -r requirements.txt" },
-  { run = "python3 -m venv .venv" },
+  { if = "requirements.txt", run = "python3 -m venv .venv && .venv/bin/pip install -r requirements.txt", windows = "python -m venv .venv; if ($?) { .venv/Scripts/pip install -r requirements.txt }" },
+  { run = "python3 -m venv .venv", windows = "python -m venv .venv" },
 ]
 
 [[project]]
@@ -105,8 +105,8 @@ dir = "venv"
 inner_markers = ["pyvenv.cfg"]
 safety = "safe"
 wake = [
-  { if = "requirements.txt", run = "python3 -m venv venv && venv/bin/pip install -r requirements.txt" },
-  { run = "python3 -m venv venv" },
+  { if = "requirements.txt", run = "python3 -m venv venv && venv/bin/pip install -r requirements.txt", windows = "python -m venv venv; if ($?) { venv/Scripts/pip install -r requirements.txt }" },
+  { run = "python3 -m venv venv", windows = "python -m venv venv" },
 ]
 
 [[project]]

@@ -57,7 +57,7 @@ export function distinctRoots(roots: string[]): string[] {
 export const VERSION_FILES = [".nvmrc", ".node-version", ".python-version", "rust-toolchain", "rust-toolchain.toml", ".tool-versions"];
 
 export const defaultScanOptions: ScanOptions = {
-  skipDirs: [".git", ".hg", ".svn", ".Trash", "Library", ".cache", ".local"],
+  skipDirs: [".git", ".hg", ".svn", ".Trash", "Library", ".cache", ".local", "AppData", "$Recycle.Bin"],
   maxDepth: 12,
 };
 

@@ -63,7 +63,10 @@ export interface Sys {
   run(cmd: string, cwd?: string | null, onLine?: (line: string) => void): Promise<RunResult>;
 }
 
-/** Paths are POSIX on every platform Marmotte runs on. */
+/** `C:\\Users\\pe` → `C:/Users/pe`. Windows accepts `/`, and the engine only splits on it. */
+export const toPosix = (p: string) => p.replace(/\\/g, "/");
+
+/** Paths are POSIX on every platform Marmotte runs on (Windows ones use `/` too, see `toPosix`). */
 export const path = {
   join: (...parts: string[]) => parts.filter(Boolean).join("/").replace(/\/+/g, "/"),
   parent: (p: string) => {
