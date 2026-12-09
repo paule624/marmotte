@@ -57,7 +57,7 @@ export function distinctRoots(roots: string[]): string[] {
 export const VERSION_FILES = [".nvmrc", ".node-version", ".python-version", "rust-toolchain", "rust-toolchain.toml", ".tool-versions"];
 
 export const defaultScanOptions: ScanOptions = {
-  skipDirs: [".git", ".hg", ".svn", ".Trash", "Library", ".cache", ".local"],
+  skipDirs: [".git", ".hg", ".svn", ".Trash", "Library", ".cache", ".local", "AppData", "$Recycle.Bin"],
   maxDepth: 12,
 };
 
@@ -85,7 +85,7 @@ export async function scanProjects(
     visited += level.length;
     onProgress(visited);
 
-    const candidates: { dir: string; parentEntries: string[] }[] = [];
+    const candidates: { dir: string; parentEntries: string[]; skipped: boolean }[] = [];
     const next: string[] = [];
     level.forEach((dir, i) => {
       const entries = listings[i];
@@ -93,10 +93,13 @@ export async function scanProjects(
       const entryNames = entries.map((e) => e.name);
       for (const e of entries) {
         if (e.kind === "file" && VERSION_FILES.includes(e.name)) nodeVersionFiles.push(path.join(dir, e.name));
-        if (e.kind !== "dir" || skip.has(e.name) || skipWhileWalking(sys, dir, e.name)) continue;
+        if (e.kind !== "dir" || skipWhileWalking(sys, dir, e.name)) continue;
+        const candidate = isCandidate(e.name);
+        // A skipped name can still be a Leftover (Unity's `Library`), never walked into.
+        if (skip.has(e.name) && !candidate) continue;
         const child = path.join(dir, e.name);
         if (isIgnored(child, opts.ignore)) continue;
-        if (isCandidate(e.name)) candidates.push({ dir: child, parentEntries: entryNames });
+        if (candidate) candidates.push({ dir: child, parentEntries: entryNames, skipped: skip.has(e.name) });
         else next.push(child);
       }
     });
@@ -111,7 +114,7 @@ export async function scanProjects(
     for (const c of candidates) {
       const rule = matchProjectDir(rules, c.dir, c.parentEntries, () => innerListings.get(c.dir) ?? null);
       if (rule) matched.push({ path: c.dir, rule });
-      else next.push(c.dir);
+      else if (!c.skipped) next.push(c.dir);
     }
     level = next;
   }

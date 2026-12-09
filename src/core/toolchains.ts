@@ -3,7 +3,7 @@
  * that no project asks for, iOS simulators whose runtime is gone, simulator runtimes older than the newest one of
  * their platform, and Android emulator images that no emulator uses.
  */
-import { path, type Sys } from "./sys";
+import { path, type Sys, toPosix } from "./sys";
 
 export interface ToolchainItem {
   /** `node:<folder>`, `python:<folder>`, `rust:<toolchain>`, `simulators:unavailable`, `runtime:<identifier>` or `android:<folder>`. */
@@ -25,6 +25,10 @@ export function nodeVersionDirs(sys: Sys): { manager: string; dir: string }[] {
     { manager: "fnm", dir: path.join(h, ".local/share/fnm/node-versions") },
     { manager: "fnm", dir: path.join(h, "Library/Application Support/fnm/node-versions") },
     { manager: "Volta", dir: path.join(h, ".volta/tools/image/node") },
+    // Windows
+    { manager: "nvm-windows", dir: path.join(h, "AppData/Roaming/nvm") },
+    { manager: "fnm", dir: path.join(h, "AppData/Roaming/fnm/node-versions") },
+    { manager: "Volta", dir: path.join(h, "AppData/Local/Volta/tools/image/node") },
   ];
 }
 
@@ -220,8 +224,15 @@ export async function simulatorRuntimes(sys: Sys): Promise<ToolchainItem[]> {
 
 /** Where the Android SDK usually lives. $ANDROID_HOME is asked to the login shell. */
 async function androidSdks(sys: Sys): Promise<string[]> {
-  const env = await sys.run('printf %s "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"');
-  const dirs = [env.ok ? env.output.trim() : "", path.join(sys.home, "Library/Android/sdk"), path.join(sys.home, "Android/Sdk")];
+  const env = await sys.run(
+    sys.os === "windows" ? "if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { $env:ANDROID_SDK_ROOT }" : 'printf %s "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"',
+  );
+  const dirs = [
+    env.ok ? toPosix(env.output.trim()) : "",
+    path.join(sys.home, "Library/Android/sdk"),
+    path.join(sys.home, "Android/Sdk"),
+    path.join(sys.home, "AppData/Local/Android/Sdk"),
+  ];
   return [...new Set(dirs.filter(Boolean))];
 }
 
@@ -274,6 +285,9 @@ export function pythonVersionDirs(sys: Sys): { manager: string; dir: string }[] 
     { manager: "pyenv", dir: path.join(h, ".pyenv/versions") },
     { manager: "uv", dir: path.join(h, ".local/share/uv/python") },
     { manager: "uv", dir: path.join(h, "Library/Application Support/uv/python") },
+    // Windows
+    { manager: "pyenv-win", dir: path.join(h, ".pyenv/pyenv-win/versions") },
+    { manager: "uv", dir: path.join(h, "AppData/Roaming/uv/python") },
   ];
 }
 

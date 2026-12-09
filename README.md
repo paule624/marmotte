@@ -3,13 +3,13 @@
 [![CI](https://github.com/paule624/marmotte/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/paule624/marmotte/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/paule624/marmotte)](https://github.com/paule624/marmotte/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-![macOS | Linux](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux-lightgrey)
+![macOS | Windows | Linux](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey)
 
 **Put the dev projects you're not working on to sleep. Wake them up when you need them.**
 
 You have 40 projects in `~/dev` and you work on 4. The other 36 still hold their `node_modules`, `target`, `.venv`, `Pods` and `build` folders: tens of gigabytes. Marmotte finds them, checks when you last touched each one (last commit or checkout), and offers to **put them to sleep**: their regenerable folders go to the Trash, and Marmotte remembers the command that brings them back (`pnpm install`, `uv sync`, `pod install`…). The day you return to a project, **Wake up** runs those commands for you.
 
-Open source, macOS and Linux (Android experimental), extended through TOML recipes.
+Open source, macOS, Windows and Linux (Android experimental), extended through TOML recipes.
 
 ![Marmotte: find idle projects, put them to sleep, see what you freed](docs/demo.gif)
 
@@ -21,9 +21,10 @@ Get the latest version from [Releases](https://github.com/paule624/marmotte/rele
 |---|---|
 | macOS, Apple chip | `Marmotte_<version>_aarch64.dmg` |
 | macOS, Intel | `Marmotte_<version>_x64.dmg` |
+| Windows | `Marmotte_<version>_x64-setup.exe` (or the `.msi`) |
 | Linux | `.AppImage`, `.deb` or `.rpm` |
 
-The macOS app is not notarized yet: the first time, right-click it → **Open**. From v0.2 on, Marmotte updates itself.
+The macOS app is not notarized yet: the first time, right-click it → **Open**. The Windows installer is not signed yet: if SmartScreen warns, click **More info** → **Run anyway**. From v0.2 on, Marmotte updates itself (Windows: from the `-setup.exe` install).
 
 ## What makes it different
 
@@ -32,10 +33,24 @@ Cleaners (`npkill`, `kondo`, DaisyDisk, CleanMyMac) answer "what takes up space?
 - **The project, not the folder.** A pnpm monorepo is *one* project, woken up by *one* `pnpm install` at its root.
 - **Inactivity, not size.** 1, 3 or 6 months without a commit.
 - **Docker too**: the images a project's compose file built go to sleep with it, and `docker compose build` brings them back.
+- **Game engines and mobile too**: Unity (`Library`, `Temp`), Unreal (`Intermediate`, `DerivedDataCache`), Godot, Xcode and SwiftPM builds, Carthage, Android NDK (`.cxx`), Visual Studio's `.vs`.
 - **Not only code**: recipes for Final Cut Pro (render files, proxies), Premiere Pro (previews, media cache), Lightroom (previews) and DaVinci Resolve (render cache).
 - **Duplicates**: files stored twice or more, identical byte for byte (size, then a BLAKE3 hash). The oldest copy is kept, the others can go to the Trash.
 - **The Pantry** holds what belongs to no project: global caches, Docker build cache, Node, Python (pyenv, uv) and Rust (rustup) versions no project or virtualenv uses, iOS simulators whose runtime is gone, simulator runtimes older than the newest of their platform, Android emulator images no emulator uses.
 - **Waking up**, which no other tool does: Marmotte picks the right command from the lockfiles (`pnpm-lock.yaml` → `pnpm install`, `uv.lock` → `uv sync`…) and runs it in your login shell, with your PATH.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Awake: the projects you can put to sleep, with what each one frees and the command that wakes it](docs/screenshots/awake.png) | ![Before a sleep: every folder that goes, and how it comes back](docs/screenshots/sleep-preview.png) |
+| **Awake**: idle projects, what each frees, how it wakes up | **Before a sleep**: every folder that goes, and the wake-up command |
+| ![Asleep: a project put to sleep, restorable from the Trash or woken up](docs/screenshots/asleep.png) | ![Pantry: global caches, Docker, simulators and unused tool versions](docs/screenshots/pantry.png) |
+| **Asleep**: restore from the Trash in a second, or wake up | **Pantry**: caches, Docker, simulators, old Node and Python versions |
+
+![Report: space freed month by month, and a journal of every action](docs/screenshots/report.png)
+
+Demo data. Screens taken from `pnpm dev`, which runs the interface in a browser on made-up projects.
 
 ## Every day
 
@@ -61,7 +76,7 @@ Cleaners (`npkill`, `kondo`, DaisyDisk, CleanMyMac) answer "what takes up space?
 | macOS | ✅ v0.1. Grant "Full Disk Access" if you also want the caches in `~/Library` |
 | Linux | ✅ v0.1, freedesktop Trash |
 | Android | 🧪 experimental: shared storage only ("All files access" permission), no Trash. See [ADR 0001](docs/adr/0001-tauri-v2-with-a-separate-rust-core.md) |
-| Windows | Likely, untested: recipes have no Windows paths yet |
+| Windows | 🧪 new in v0.6: Recycle Bin, caches in `AppData`, wake commands run in PowerShell |
 
 ## Run it locally
 

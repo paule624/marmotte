@@ -12,7 +12,26 @@ permissions:
   contents: write
 
 jobs:
+  # A build replaces the files of the release it targets. Start each run from a fresh draft (its
+  # tag then points at this commit), and never touch a published release: apps may already have
+  # read its signatures.
+  prepare:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="v$(jq -r .version src-tauri/tauri.conf.json)"
+          draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          case "$draft" in
+            none) echo "No release $tag yet." ;;
+            true) gh release delete "$tag" --yes && echo "Deleted the old draft $tag." ;;
+            *) echo "::error::$tag is already published. Bump the version first."; exit 1 ;;
+          esac
+
   build:
+    needs: prepare
     strategy:
       fail-fast: false
       matrix:
@@ -22,6 +41,9 @@ jobs:
           - os: macos-latest
             args: --target x86_64-apple-darwin
           - os: ubuntu-24.04
+            args: ""
+          # Installer (.exe, NSIS) and .msi; the updater uses the NSIS one.
+          - os: windows-latest
             args: ""
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -38,7 +60,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           # One release cache per target, so the next release only rebuilds what changed.
-          key: release-${{ matrix.args }}
+          key: release-${{ matrix.os }}-${{ matrix.args }}
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev libssl-dev libayatana-appindicator3-dev
       - run: pnpm install --frozen-lockfile
@@ -57,6 +79,7 @@ jobs:
           releaseBody: |
             See the README for what's new. macOS builds are not notarized yet: the first time,
             right-click the app → Open (or run `xattr -cr /Applications/Marmotte.app`).
+            Windows builds are not signed yet: if SmartScreen warns, click "More info" → "Run anyway".
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}

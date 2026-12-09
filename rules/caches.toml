@@ -40,8 +40,8 @@ regenerate = "Automatic"
 id = "npm-cache"
 name = "npm cache"
 ecosystem = "JavaScript"
-paths = ["~/.npm/_cacache"]
-os = ["macos", "linux"]
+paths = ["~/.npm/_cacache", "~/AppData/Local/npm-cache/_cacache"]
+os = ["macos", "linux", "windows"]
 safety = "safe"
 regenerate = "npm install"
 
@@ -49,8 +49,8 @@ regenerate = "npm install"
 id = "pnpm-store"
 name = "pnpm store"
 ecosystem = "JavaScript"
-paths = ["~/Library/pnpm/store", "~/.local/share/pnpm/store"]
-os = ["macos", "linux"]
+paths = ["~/Library/pnpm/store", "~/.local/share/pnpm/store", "~/AppData/Local/pnpm/store"]
+os = ["macos", "linux", "windows"]
 safety = "safe"
 regenerate = "pnpm install (consider `pnpm store prune` instead)"
 
@@ -58,8 +58,8 @@ regenerate = "pnpm install (consider `pnpm store prune` instead)"
 id = "yarn-cache"
 name = "Yarn cache"
 ecosystem = "JavaScript"
-paths = ["~/Library/Caches/Yarn", "~/.cache/yarn"]
-os = ["macos", "linux"]
+paths = ["~/Library/Caches/Yarn", "~/.cache/yarn", "~/AppData/Local/Yarn/Cache"]
+os = ["macos", "linux", "windows"]
 safety = "safe"
 regenerate = "yarn install"
 
@@ -68,7 +68,7 @@ id = "bun-cache"
 name = "Bun cache"
 ecosystem = "JavaScript"
 paths = ["~/.bun/install/cache"]
-os = ["macos", "linux"]
+os = ["macos", "linux", "windows"]
 safety = "safe"
 regenerate = "bun install"
 
@@ -77,7 +77,7 @@ id = "cargo-registry"
 name = "Cargo (registry)"
 ecosystem = "Rust"
 paths = ["~/.cargo/registry"]
-os = ["macos", "linux"]
+os = ["macos", "linux", "windows"]
 safety = "safe"
 regenerate = "cargo fetch"
 
@@ -86,7 +86,7 @@ id = "gradle-caches"
 name = "Gradle (global caches)"
 ecosystem = "JVM / Android"
 paths = ["~/.gradle/caches"]
-os = ["macos", "linux"]
+os = ["macos", "linux", "windows"]
 safety = "safe"
 regenerate = "./gradlew build"
 
@@ -95,7 +95,7 @@ id = "maven-repository"
 name = "Maven (~/.m2)"
 ecosystem = "JVM / Android"
 paths = ["~/.m2/repository"]
-os = ["macos", "linux"]
+os = ["macos", "linux", "windows"]
 safety = "safe"
 regenerate = "mvn package"
 
@@ -103,8 +103,8 @@ regenerate = "mvn package"
 id = "pip-cache"
 name = "pip cache"
 ecosystem = "Python"
-paths = ["~/Library/Caches/pip", "~/.cache/pip"]
-os = ["macos", "linux"]
+paths = ["~/Library/Caches/pip", "~/.cache/pip", "~/AppData/Local/pip/Cache"]
+os = ["macos", "linux", "windows"]
 safety = "safe"
 regenerate = "pip install"
 
@@ -112,8 +112,8 @@ regenerate = "pip install"
 id = "uv-cache"
 name = "uv cache"
 ecosystem = "Python"
-paths = ["~/.cache/uv"]
-os = ["macos", "linux"]
+paths = ["~/.cache/uv", "~/AppData/Local/uv/cache"]
+os = ["macos", "linux", "windows"]
 safety = "safe"
 regenerate = "uv sync"
 
@@ -121,8 +121,8 @@ regenerate = "uv sync"
 id = "go-build-cache"
 name = "Go build cache"
 ecosystem = "Go"
-paths = ["~/Library/Caches/go-build", "~/.cache/go-build"]
-os = ["macos", "linux"]
+paths = ["~/Library/Caches/go-build", "~/.cache/go-build", "~/AppData/Local/go-build"]
+os = ["macos", "linux", "windows"]
 safety = "safe"
 regenerate = "go build"
 
@@ -140,7 +140,7 @@ id = "android-avd"
 name = "Android emulators (AVD)"
 ecosystem = "JVM / Android"
 paths = ["~/.android/avd"]
-os = ["macos", "linux"]
+os = ["macos", "linux", "windows"]
 safety = "caution"
 regenerate = "Recreate the emulator in Android Studio"
 
@@ -148,8 +148,8 @@ regenerate = "Recreate the emulator in Android Studio"
 id = "flutter-pub-cache"
 name = "pub cache (Dart/Flutter)"
 ecosystem = "Flutter / Dart"
-paths = ["~/.pub-cache"]
-os = ["macos", "linux"]
+paths = ["~/.pub-cache", "~/AppData/Local/Pub/Cache"]
+os = ["macos", "linux", "windows"]
 safety = "safe"
 regenerate = "dart pub get"
 
@@ -161,7 +161,9 @@ ecosystem = "Premiere Pro"
 paths = [
   "~/Library/Application Support/Adobe/Common/Media Cache Files",
   "~/Library/Application Support/Adobe/Common/Media Cache",
+  "~/AppData/Roaming/Adobe/Common/Media Cache Files",
+  "~/AppData/Roaming/Adobe/Common/Media Cache",
 ]
-os = ["macos"]
+os = ["macos", "windows"]
 safety = "safe"
 regenerate = "Rebuilt by Premiere Pro and After Effects when you open a project"

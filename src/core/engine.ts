@@ -6,7 +6,7 @@ import { dockerPantry, emptyDockerPantry, type DockerPantryItem } from "./docker
 import { attachDocker, groupProjects, type Project } from "./projects";
 import { defaultScanOptions, distinctRoots, isIgnored, scanCaches, scanProjects, type Finding } from "./scan";
 import { Burrow, purgeTrash, sleep, undoSleep, wake, wakePlan, type SleepRecord, type WakeCommand } from "./sleep";
-import { now, path, type Sys } from "./sys";
+import { now, path, type Sys, toPosix } from "./sys";
 import { removeToolchain, toolchains, type ToolchainItem } from "./toolchains";
 import { History, type EventKind, type HistorySummary } from "./history";
 
@@ -219,7 +219,7 @@ async function venvHomes(sys: Sys, venvs: string[]): Promise<string[]> {
     const cfg = await sys.readText(path.join(v, "pyvenv.cfg"));
     const home = cfg?.match(/^\s*home\s*=\s*(.+)$/m)?.[1].trim();
     // `home` is the interpreter's bin folder: keep the version folder above it.
-    if (home) homes.push(home.replace(/\/bin\/?$/, ""));
+    if (home) homes.push(toPosix(home).replace(/\/bin\/?$/, ""));
   }
   return homes;
 }

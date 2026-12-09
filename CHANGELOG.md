@@ -2,6 +2,12 @@
 
 All notable changes to Marmotte. Versions follow [semantic versioning](https://semver.org).
 
+## 0.6.0 — 2026-12-09
+
+### Added
+- **Windows**: an installer in every release, with automatic updates. Folders go to the Recycle Bin and can be restored from Marmotte; caches are looked up in `AppData`; wake-up commands run in PowerShell.
+- **More project types**: Unity (`Library`, `Temp`, `obj`), Unreal (`Intermediate`, `DerivedDataCache`), Godot (`.godot`), Xcode (`build`), Swift Package Manager (`.build`), Carthage, Android NDK (`.cxx`, `.externalNativeBuild`), Kotlin (`.kotlin`), Visual Studio (`.vs`) and Go (`vendor`, marked "caution": often committed).
+
 ## 0.5.0 — 2026-12-09
 
 ### Added

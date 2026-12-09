@@ -16,8 +16,18 @@ use walkdir::WalkDir;
 #[serde(rename_all = "camelCase")]
 struct Info {
     os: &'static str,
-    home: PathBuf,
-    data_dir: PathBuf,
+    home: String,
+    data_dir: String,
+}
+
+/// The engine's paths use `/` on every platform; Windows accepts them too.
+fn posix(p: PathBuf) -> String {
+    let s = p.to_string_lossy().into_owned();
+    if cfg!(windows) {
+        s.replace('\\', "/")
+    } else {
+        s
+    }
 }
 
 #[derive(Serialize)]
@@ -70,8 +80,8 @@ fn sys_info(app: AppHandle) -> Result<Info, String> {
     let home = dirs::home_dir().ok_or("no home folder")?;
     Ok(Info {
         os: std::env::consts::OS,
-        home,
-        data_dir: app.path().app_data_dir().map_err(|e| e.to_string())?,
+        home: posix(home),
+        data_dir: posix(app.path().app_data_dir().map_err(|e| e.to_string())?),
     })
 }
 
@@ -259,8 +269,40 @@ async fn sys_restore(ticket: String, to: PathBuf) -> Result<(), String> {
     blocking(move || trashcan::restore(&ticket, &to)).await
 }
 
-/// Run `cmd` in a login shell, so a GUI app finds the same PATH as a terminal (nvm, Homebrew,
-/// Docker Desktop…). With `stream`, stdout and stderr go line by line to `on_line`.
+/// The command that runs `cmd`. On Unix, a login shell, so a GUI app finds the same PATH as a
+/// terminal (nvm, Homebrew, Docker Desktop…). With `merge`, stderr joins stdout.
+#[cfg(not(windows))]
+fn shell(cmd: String, merge: bool) -> Command {
+    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into());
+    let mut c = Command::new(shell);
+    c.arg("-lc")
+        .arg(if merge { format!("{cmd} 2>&1") } else { cmd });
+    c
+}
+
+/// On Windows, PowerShell: it quotes like a Unix shell ('…'), unlike cmd. A GUI app already
+/// gets the user's PATH there. No console window pops up, scripts like pnpm.ps1 are allowed,
+/// and the output is UTF-8.
+#[cfg(windows)]
+fn shell(cmd: String, merge: bool) -> Command {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let mut c = Command::new("powershell.exe");
+    let body = if merge {
+        format!("& {{ {cmd} }} 2>&1 | ForEach-Object {{ \"$_\" }}")
+    } else {
+        cmd
+    };
+    c.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command"])
+        .arg(format!(
+            "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $ProgressPreference = 'SilentlyContinue'; {body}; if ($LASTEXITCODE) {{ exit $LASTEXITCODE }} elseif (-not $?) {{ exit 1 }}"
+        ))
+        .creation_flags(CREATE_NO_WINDOW);
+    c
+}
+
+/// Run `cmd` (see `shell`) in `cwd`. With `stream`, stdout and stderr go line by line to
+/// `on_line`.
 #[tauri::command]
 async fn sys_run(
     cmd: String,
@@ -269,12 +311,8 @@ async fn sys_run(
     on_line: Channel<String>,
 ) -> Result<RunResult, String> {
     blocking(move || {
-        let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into());
-        let full = if stream { format!("{cmd} 2>&1") } else { cmd };
-        let mut c = Command::new(shell);
-        c.arg("-lc")
-            .arg(full)
-            .stdin(Stdio::null())
+        let mut c = shell(cmd, stream);
+        c.stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
         if let Some(dir) = cwd {

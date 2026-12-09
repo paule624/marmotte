@@ -112,3 +112,45 @@ test("tool installs are never Leftovers: ~/.nvm global packages, hidden home fol
   expect(out[0].error).toMatch(/never touched/);
   expect(existsSync(join(home, ".nvm/versions/node/v22.12.0/lib/node_modules/npm/node_modules/x/i.js"))).toBe(true);
 });
+
+test("finds game engine, Xcode, SwiftPM, Android NDK and Go leftovers", async () => {
+  const { root, sys } = sandbox();
+  // Unity: Library (skipped elsewhere, like macOS's ~/Library) and Temp, next to ProjectSettings
+  mkdirSync(join(root, "game/ProjectSettings"), { recursive: true });
+  touch(join(root, "game/Library/ArtifactDB"), 50_000);
+  touch(join(root, "game/Temp/x"), 10_000);
+  touch(join(root, "game/Assembly-CSharp.csproj"), 10);
+  touch(join(root, "game/obj/Debug/x"), 10_000);
+  // A Library that is not Unity's is neither reported nor walked into
+  touch(join(root, "Library/Caches/node_modules/x.js"), 10_000);
+  touch(join(root, "Library/package.json"), 10);
+  // Godot, Unreal
+  touch(join(root, "g2/project.godot"), 10);
+  touch(join(root, "g2/.godot/imported/x"), 10_000);
+  touch(join(root, "u/Shooter.uproject"), 10);
+  touch(join(root, "u/Intermediate/x"), 10_000);
+  // Xcode and SwiftPM
+  mkdirSync(join(root, "ios/App.xcodeproj"), { recursive: true });
+  touch(join(root, "ios/build/x"), 10_000);
+  touch(join(root, "pkg/Package.swift"), 10);
+  touch(join(root, "pkg/.build/x"), 10_000);
+  // Android NDK, Go vendor
+  touch(join(root, "android/app/build.gradle"), 10);
+  touch(join(root, "android/app/.cxx/x"), 10_000);
+  touch(join(root, "gosvc/go.mod"), 10);
+  touch(join(root, "gosvc/vendor/x.go"), 10_000);
+
+  const report = await scanProjects(sys, root);
+  const found = Object.fromEntries(report.findings.map((f) => [f.path.slice(root.length + 1), f.ruleId]));
+  expect(found).toEqual({
+    "game/Library": "unity-library",
+    "game/Temp": "unity-temp",
+    "game/obj": "unity-obj",
+    "g2/.godot": "godot",
+    "u/Intermediate": "unreal-intermediate",
+    "ios/build": "xcode-build",
+    "pkg/.build": "swiftpm-build",
+    "android/app/.cxx": "android-cxx",
+    "gosvc/vendor": "go-vendor",
+  });
+});
