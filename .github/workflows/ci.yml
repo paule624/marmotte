@@ -70,6 +70,9 @@ jobs:
       - if: env.CODE == 'true'
         uses: Swatinem/rust-cache@v2
         with:
+          # Its own key: a cache key is never overwritten, and the old one holds `cargo build`
+          # output, which clippy can't reuse.
+          key: clippy
           # PRs restore the cache that develop and main build; only those save it, so PRs
           # don't evict each other's caches.
           save-if: ${{ github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main' }}
