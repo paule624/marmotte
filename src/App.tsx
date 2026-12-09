@@ -83,8 +83,19 @@ export default function App() {
 
   useEffect(() => {
     launchAtLogin().then(setAtLogin);
-    checkUpdate().then(setUpdate);
+    // Marmotte lives in the menu bar for days: look for updates again every 6 hours.
+    const look = () => checkUpdate().then((u) => u && setUpdate(u));
+    look();
+    const timer = setInterval(look, 6 * 3600 * 1000);
+    return () => clearInterval(timer);
   }, []);
+
+  // The window may stay closed for days: say it once per version, in a notification too.
+  useEffect(() => {
+    if (!update || localStorage.getItem("marmotte.updateNotified") === update.version) return;
+    localStorage.setItem("marmotte.updateNotified", update.version);
+    notify(t().updateReady(update.version), t().updateHow);
+  }, [update]);
 
   async function installUpdate() {
     if (!update) return;
@@ -199,6 +210,10 @@ export default function App() {
     const busyName = busy ? (data.awake.find((p) => p.root === busy)?.name ?? sleeping.find((r) => r.project === busy)?.name ?? "") : "";
     const headline = ready.length ? t().trayReady(ready.length, bytes(readyBytes)) : t().trayNothing;
     const entries: TrayEntry[] = [
+      ...(update ? [
+        { kind: "item" as const, id: "update", text: installing ? t().updating : t().trayUpdate(update.version), enabled: !installing },
+        { kind: "separator" as const },
+      ] : []),
       { kind: "item", id: "status", text: headline, enabled: false },
       ...(busy ? [{ kind: "item" as const, id: "busy", text: t().trayBusy(busyName, queued.size), enabled: false }] : []),
       { kind: "separator" },
@@ -227,11 +242,12 @@ export default function App() {
     ];
     setTrayMenu(entries, headline);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, ready.length, readyBytes, busy, queued, pantryBytes, hist?.freedBytes, scanning == null, scannedAt, autoSleep, atLogin]);
+  }, [data, ready.length, readyBytes, busy, queued, pantryBytes, hist?.freedBytes, scanning == null, scannedAt, autoSleep, atLogin, update, installing != null]);
 
   // Clicks in the menu bar menu. A ref keeps the handler current without listening again.
   const trayHandler = useRef<(id: string) => void>(() => {});
   trayHandler.current = (id: string) => {
+    if (id === "update") return void installUpdate();
     if (!data) return;
     if (id === "scan") runScan();
     else if (id === "win:sleepAll") { setTab("awake"); askSleep(ready); }
