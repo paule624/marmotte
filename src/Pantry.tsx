@@ -27,6 +27,10 @@ function toolchainText(x: ToolchainItem): { title: string; detail: string } {
   switch (x.kind) {
     case "node-version":
       return { title: t().nodeVersion(x.label, x.manager), detail: t().nodeVersionHint };
+    case "python-version":
+      return { title: t().pythonVersion(x.label, x.manager), detail: t().pythonVersionHint };
+    case "rust-toolchain":
+      return { title: t().rustToolchain(x.label), detail: t().rustToolchainHint };
     case "unavailable-simulators":
       return { title: t().unavailableSims(x.count), detail: t().unavailableSimsHint };
     case "simulator-runtime":
@@ -49,7 +53,7 @@ export function Pantry({ caches, docker, toolchains, onEmpty, onEmptyDocker, onR
     })),
     ...toolchains.map((x) => ({
       key: x.id,
-      path: x.id.startsWith("node:") || x.id.startsWith("android:") ? x.id.slice(x.id.indexOf(":") + 1) : undefined,
+      path: x.id.startsWith("node:") || x.id.startsWith("python:") || x.id.startsWith("android:") ? x.id.slice(x.id.indexOf(":") + 1) : undefined,
       ...toolchainText(x),
       size: x.sizeBytes,
       action: t().remove,

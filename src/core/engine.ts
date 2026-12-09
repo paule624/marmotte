@@ -41,6 +41,8 @@ export interface SleepPlan {
 export class Engine {
   /** `.nvmrc`/`.node-version` files of the last scan, so a Node version a project needs is never removed. */
   private nodeVersionFiles: string[] = [];
+  /** Interpreters the virtualenvs of the last scan were built on (`home =` in pyvenv.cfg): never removed. */
+  private venvHomes: string[] = [];
 
   constructor(readonly sys: Sys) {}
 
@@ -67,6 +69,7 @@ export class Engine {
       grouped.push(...(await groupProjects(this.sys, report.findings, root)));
     }
     this.nodeVersionFiles = nodeVersionFiles;
+    this.venvHomes = await venvHomes(this.sys, grouped.flatMap((p) => p.findings).filter((f) => f.ruleId.startsWith("python-venv")).map((f) => f.path));
     const projects = await attachDocker(this.sys, grouped);
 
     // A sleeping project that has its folders back was woken by hand, or is gone: forget it.
@@ -81,7 +84,7 @@ export class Engine {
     const [caches, docker, tools] = await Promise.all([
       scanCaches(this.sys),
       dockerPantry(this.sys),
-      toolchains(this.sys, this.nodeVersionFiles),
+      toolchains(this.sys, this.nodeVersionFiles, this.venvHomes),
     ]);
     return {
       roots: scanned,
@@ -152,6 +155,18 @@ export class Engine {
   }
 
   removeToolchain(id: string, permanent: boolean): Promise<void> {
-    return removeToolchain(this.sys, id, permanent, this.nodeVersionFiles);
+    return removeToolchain(this.sys, id, permanent, this.nodeVersionFiles, this.venvHomes);
   }
+}
+
+/** The `home =` line of each virtualenv's pyvenv.cfg: the Python it runs on. */
+async function venvHomes(sys: Sys, venvs: string[]): Promise<string[]> {
+  const homes: string[] = [];
+  for (const v of venvs) {
+    const cfg = await sys.readText(path.join(v, "pyvenv.cfg"));
+    const home = cfg?.match(/^\s*home\s*=\s*(.+)$/m)?.[1].trim();
+    // `home` is the interpreter's bin folder: keep the version folder above it.
+    if (home) homes.push(home.replace(/\/bin\/?$/, ""));
+  }
+  return homes;
 }

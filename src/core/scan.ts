@@ -27,7 +27,7 @@ export interface ScanReport {
   findings: Finding[];
   totalBytes: number;
   dirsVisited: number;
-  /** `.nvmrc` and `.node-version` files met on the way: which Node versions are still asked for. */
+  /** Version files (`.nvmrc`, `.python-version`, `rust-toolchain.toml`…) met on the way: which tool versions are still asked for. */
   nodeVersionFiles: string[];
 }
 
@@ -53,7 +53,8 @@ export function distinctRoots(roots: string[]): string[] {
   return clean.filter((r) => !clean.some((o) => o !== r && isIgnored(r, [o])));
 }
 
-const NODE_VERSION_FILES = [".nvmrc", ".node-version"];
+/** Files where a project says which tool version it wants: Node, Python, Rust, asdf/mise. */
+export const VERSION_FILES = [".nvmrc", ".node-version", ".python-version", "rust-toolchain", "rust-toolchain.toml", ".tool-versions"];
 
 export const defaultScanOptions: ScanOptions = {
   skipDirs: [".git", ".hg", ".svn", ".Trash", "Library", ".cache", ".local"],
@@ -91,7 +92,7 @@ export async function scanProjects(
       if (!entries) return;
       const entryNames = entries.map((e) => e.name);
       for (const e of entries) {
-        if (e.kind === "file" && NODE_VERSION_FILES.includes(e.name)) nodeVersionFiles.push(path.join(dir, e.name));
+        if (e.kind === "file" && VERSION_FILES.includes(e.name)) nodeVersionFiles.push(path.join(dir, e.name));
         if (e.kind !== "dir" || skip.has(e.name) || skipWhileWalking(sys, dir, e.name)) continue;
         const child = path.join(dir, e.name);
         if (isIgnored(child, opts.ignore)) continue;

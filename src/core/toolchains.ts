@@ -1,17 +1,17 @@
 /**
- * Toolchains nobody uses any more: Node versions installed by a version manager that no project
- * asks for, iOS simulators whose runtime is gone, simulator runtimes older than the newest one of
+ * Toolchains nobody uses any more: Node, Python and Rust versions installed by a version manager
+ * that no project asks for, iOS simulators whose runtime is gone, simulator runtimes older than the newest one of
  * their platform, and Android emulator images that no emulator uses.
  */
 import { path, type Sys } from "./sys";
 
 export interface ToolchainItem {
-  /** `node:<folder>`, `simulators:unavailable`, `runtime:<identifier>` or `android:<folder>`. */
+  /** `node:<folder>`, `python:<folder>`, `rust:<toolchain>`, `simulators:unavailable`, `runtime:<identifier>` or `android:<folder>`. */
   id: string;
-  kind: "node-version" | "unavailable-simulators" | "simulator-runtime" | "android-image";
+  kind: "node-version" | "python-version" | "rust-toolchain" | "unavailable-simulators" | "simulator-runtime" | "android-image";
   /** "v16.20.2", the number of simulators, "iOS 17.5", "Android 34 · google_apis · arm64-v8a". */
   label: string;
-  /** nvm, fnm, Volta, or Xcode. */
+  /** nvm, fnm, Volta, pyenv, uv, rustup, or Xcode. */
   manager: string;
   sizeBytes: number;
   count: number;
@@ -59,16 +59,52 @@ export function versionsInUse(installed: string[], specs: string[]): Set<string>
   return keep;
 }
 
+type Tool = "node" | "python" | "rust";
+const OWN_FILES: Record<Tool, string[]> = {
+  node: [".nvmrc", ".node-version"],
+  python: [".python-version"],
+  rust: ["rust-toolchain", "rust-toolchain.toml"],
+};
+const ASDF_NAMES: Record<Tool, string[]> = { node: ["nodejs", "node"], python: ["python"], rust: ["rust"] };
+
+/**
+ * The versions of `tool` that these files ask for. `.python-version` can list several, one per line;
+ * `rust-toolchain.toml` says `channel = "1.75"`; `.tool-versions` (asdf, mise) has `python 3.11.4 3.12.1`.
+ */
+export function specsIn(tool: Tool, file: string, text: string): string[] {
+  const name = path.name(file);
+  if (name === ".tool-versions") {
+    return text.split("\n").flatMap((line) => {
+      const [k, ...vs] = line.trim().split(/\s+/);
+      return ASDF_NAMES[tool].includes(k ?? "") ? vs : [];
+    });
+  }
+  if (!OWN_FILES[tool].includes(name)) return [];
+  if (name === "rust-toolchain.toml") {
+    const m = text.match(/channel\s*=\s*["']([^"']+)["']/);
+    return m ? [m[1]] : [];
+  }
+  const lines = text.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+  return tool === "python" ? lines : lines.slice(0, 1);
+}
+
+async function specs(sys: Sys, tool: Tool, files: string[]): Promise<string[]> {
+  const out: string[] = [];
+  for (const f of files) {
+    const t = await sys.readText(f);
+    if (t) out.push(...specsIn(tool, f, t));
+  }
+  return out;
+}
+
 /** What the shell, nvm's default alias and the projects ask for. */
 async function nodeSpecs(sys: Sys, specFiles: string[]): Promise<string[]> {
-  const specs: string[] = [];
-  for (const f of [...specFiles, path.join(sys.home, ".nvm/alias/default")]) {
-    const t = await sys.readText(f);
-    if (t) specs.push(t.split("\n")[0]);
-  }
+  const asked = await specs(sys, "node", specFiles);
+  const alias = await sys.readText(path.join(sys.home, ".nvm/alias/default"));
+  if (alias) asked.push(alias.split("\n")[0]);
   const current = await sys.run("node --version");
-  if (current.ok) specs.push(current.output.trim().split("\n").pop() ?? "");
-  return specs;
+  if (current.ok) asked.push(current.output.trim().split("\n").pop() ?? "");
+  return asked;
 }
 
 /** Node versions that no project, alias or shell uses. `specFiles`: the .nvmrc/.node-version found by the scan. */
@@ -231,9 +267,97 @@ export async function unusedAndroidImages(sys: Sys): Promise<ToolchainItem[]> {
   return items.filter((i) => i.sizeBytes > 0);
 }
 
-export async function toolchains(sys: Sys, specFiles: string[]): Promise<ToolchainItem[]> {
+/** Where pyenv and uv keep one folder per Python version. */
+export function pythonVersionDirs(sys: Sys): { manager: string; dir: string }[] {
+  const h = sys.home;
+  return [
+    { manager: "pyenv", dir: path.join(h, ".pyenv/versions") },
+    { manager: "uv", dir: path.join(h, ".local/share/uv/python") },
+    { manager: "uv", dir: path.join(h, "Library/Application Support/uv/python") },
+  ];
+}
+
+/** "3.11.4", or uv's "cpython-3.12.4-macos-aarch64-none" → "3.12.4". Not PyPy, conda or other flavours. */
+export function pythonVersionOf(folder: string): string | null {
+  const m = folder.match(/^(?:cpython-)?(\d+\.\d+\.\d+)(?:$|-)/);
+  return m ? m[1] : null;
+}
+
+/**
+ * Python versions installed by pyenv or uv that nothing uses: no project asks for them
+ * (`.python-version`, `.tool-versions`), pyenv's global version doesn't name them, and no virtualenv
+ * on disk was built on them (`home =` in its `pyvenv.cfg`). The newest one is always kept.
+ */
+export async function unusedPythonVersions(sys: Sys, specFiles: string[], venvHomes: string[]): Promise<ToolchainItem[]> {
+  const roots = pythonVersionDirs(sys);
+  const listings = await sys.list(roots.map((r) => r.dir));
+  const installed = roots.flatMap((r, i) =>
+    (listings[i] ?? [])
+      .filter((e) => e.kind === "dir" && pythonVersionOf(e.name))
+      .map((e) => ({ ...r, name: e.name, version: pythonVersionOf(e.name)!, full: path.join(r.dir, e.name) })),
+  );
+  if (installed.length < 2) return [];
+  const asked = await specs(sys, "python", specFiles);
+  const global = await sys.readText(path.join(sys.home, ".pyenv/version"));
+  if (global) asked.push(...global.split("\n").map((l) => l.trim()).filter(Boolean));
+  const keep = versionsInUse(installed.map((v) => v.version), asked);
+  const unused = installed.filter(
+    (v) => !keep.has(v.version) && !venvHomes.some((h) => h === v.full || h.startsWith(v.full + "/")),
+  );
+  const sizes = await sys.dirSize(unused.map((v) => v.full));
+  return unused
+    .map((v, i) => ({
+      id: `python:${v.full}`,
+      kind: "python-version" as const,
+      label: v.version,
+      manager: v.manager,
+      sizeBytes: sizes[i],
+      count: 1,
+    }))
+    .filter((v) => v.sizeBytes > 0);
+}
+
+/** `channel` rustup names that always follow the latest release: never removed. */
+const RUST_CHANNEL = /^(stable|beta|nightly)-(?!\d{4}-\d{2}-\d{2})/;
+
+/**
+ * Pinned Rust toolchains (`1.75.0-…`, `nightly-2024-01-01-…`) that no project's `rust-toolchain`
+ * asks for and that are not rustup's default. Channel toolchains (`stable-…`) are always kept.
+ */
+export function unusedRustToolchains(installed: string[], asked: string[], defaultToolchain: string | null): string[] {
+  return installed.filter((name) => {
+    if (RUST_CHANNEL.test(name) || !name.includes("-")) return false;
+    if (defaultToolchain && name.startsWith(defaultToolchain)) return false;
+    return !asked.some((spec) => name === spec || name.startsWith(spec + "-") || name.startsWith(spec + "."));
+  });
+}
+
+export async function rustToolchains(sys: Sys, specFiles: string[]): Promise<ToolchainItem[]> {
+  const dir = path.join(sys.home, ".rustup/toolchains");
+  const [entries] = await sys.list([dir]);
+  const installed = (entries ?? []).filter((e) => e.kind === "dir").map((e) => e.name);
+  if (installed.length < 2) return [];
+  const settings = await sys.readText(path.join(sys.home, ".rustup/settings.toml"));
+  const def = settings?.match(/default_toolchain\s*=\s*["']([^"']+)["']/)?.[1] ?? null;
+  const unused = unusedRustToolchains(installed, await specs(sys, "rust", specFiles), def);
+  const sizes = await sys.dirSize(unused.map((n) => path.join(dir, n)));
+  return unused
+    .map((name, i) => ({
+      id: `rust:${name}`,
+      kind: "rust-toolchain" as const,
+      label: name,
+      manager: "rustup",
+      sizeBytes: sizes[i],
+      count: 1,
+    }))
+    .filter((v) => v.sizeBytes > 0);
+}
+
+export async function toolchains(sys: Sys, specFiles: string[], venvHomes: string[] = []): Promise<ToolchainItem[]> {
   const all = [
     ...(await unusedNodeVersions(sys, specFiles)),
+    ...(await unusedPythonVersions(sys, specFiles, venvHomes)),
+    ...(await rustToolchains(sys, specFiles)),
     ...(await unavailableSimulators(sys)),
     ...(await simulatorRuntimes(sys)),
     ...(await unusedAndroidImages(sys)),
@@ -245,7 +369,19 @@ export async function toolchains(sys: Sys, specFiles: string[]): Promise<Toolcha
  * Remove a toolchain item. A Node version must still be a folder right inside a known version
  * manager folder, and still unused.
  */
-export async function removeToolchain(sys: Sys, id: string, permanent: boolean, specFiles: string[]): Promise<void> {
+export async function removeToolchain(sys: Sys, id: string, permanent: boolean, specFiles: string[], venvHomes: string[] = []): Promise<void> {
+  if (id.startsWith("python:")) {
+    if (!(await unusedPythonVersions(sys, specFiles, venvHomes)).some((v) => v.id === id)) throw new Error("this Python version is in use, or gone");
+    await sys.remove(id.slice(7), permanent);
+    return;
+  }
+  if (id.startsWith("rust:")) {
+    const name = id.slice(5);
+    if (!(await rustToolchains(sys, specFiles)).some((v) => v.id === id)) throw new Error("this Rust toolchain is in use, or gone");
+    const r = await sys.run(`rustup toolchain uninstall '${name.replace(/'/g, "")}'`);
+    if (!r.ok) throw new Error("`rustup toolchain uninstall` failed");
+    return;
+  }
   if (id === "simulators:unavailable") {
     const r = await sys.run("xcrun simctl delete unavailable");
     if (!r.ok) throw new Error("`xcrun simctl delete unavailable` failed");
