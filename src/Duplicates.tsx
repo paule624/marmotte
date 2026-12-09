@@ -1,10 +1,10 @@
 import { openFile, type DuplicateGroup, type DuplicateReport } from "./api";
-import { bytes, date, num } from "./format";
+import { bytes, date, num, shortPath } from "./format";
 import { t } from "./i18n";
 import { Reveal } from "./Reveal";
 
 interface Props {
-  root: string;
+  roots: string[];
   report: DuplicateReport | null;
   /** Files seen so far while searching, or null when not searching. */
   searching: number | null;
@@ -15,13 +15,10 @@ interface Props {
 }
 
 const fileName = (p: string) => p.split("/").pop() ?? p;
-const folder = (p: string, root: string) => {
-  const dir = p.slice(0, p.lastIndexOf("/"));
-  return dir.startsWith(root) ? dir.slice(root.length).replace(/^\//, "") || "." : dir;
-};
+const folder = (p: string, roots: string[]) => shortPath(p.slice(0, p.lastIndexOf("/")), roots) || ".";
 
 /** Files stored more than once. The oldest copy is kept, the others can go to the Trash. */
-export function Duplicates({ root, report, searching, removing, onSearch, onRemove }: Props) {
+export function Duplicates({ roots, report, searching, removing, onSearch, onRemove }: Props) {
   return (
     <div className="dups">
       <section className="summary">
@@ -61,14 +58,14 @@ export function Duplicates({ root, report, searching, removing, onSearch, onRemo
             <ul>
               <li className="keep">
                 <span className="tag">{t().dupKeep}</span>
-                <Reveal path={g.keep.path} className="ellipsis mono">{folder(g.keep.path, root)}</Reveal>
+                <Reveal path={g.keep.path} className="ellipsis mono">{folder(g.keep.path, roots)}</Reveal>
                 <span className="muted small">{date(g.keep.mtime)}</span>
                 <span />
               </li>
               {g.copies.map((c) => (
                 <li key={c.path}>
                   <span className="tag copy">{t().dupCopy}</span>
-                  <Reveal path={c.path} className="ellipsis mono">{folder(c.path, root)}</Reveal>
+                  <Reveal path={c.path} className="ellipsis mono">{folder(c.path, roots)}</Reveal>
                   <span className="muted small">{date(c.mtime)}</span>
                   <button className="link" disabled={removing.has(c.path)} onClick={() => onRemove(g, [c.path])}>
                     {removing.has(c.path) ? "…" : t().dupTrash}

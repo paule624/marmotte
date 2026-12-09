@@ -1,0 +1,26 @@
+name: New recipe
+description: A tool whose regenerable folders Marmotte should know (a build folder, a cache, a toolchain).
+labels: ["recipe"]
+body:
+  - type: input
+    id: tool
+    attributes:
+      label: Tool
+      placeholder: Bazel
+    validations:
+      required: true
+  - type: textarea
+    id: folders
+    attributes:
+      label: Folders it creates, and the file that proves they belong to it
+      placeholder: "bazel-out/ next to a MODULE.bazel or WORKSPACE file"
+    validations:
+      required: true
+  - type: input
+    id: wake
+    attributes:
+      label: Command that brings them back
+      placeholder: bazel build //...
+  - type: markdown
+    attributes:
+      value: Recipes are TOML files in `rules/`; see `rules/README.md`. A pull request is welcome too.

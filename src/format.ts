@@ -65,3 +65,15 @@ export function groupBy(items: { key: string; bytes: number }[]) {
 
 /** The message of an error, whatever was thrown. */
 export const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/**
+ * `p` relative to the scanned folder that holds it. With several folders, the folder's own name
+ * comes first (`dev/app`, `Documents/thesis`) so you can tell them apart.
+ */
+export function shortPath(p: string, roots: string[]): string {
+  const root = roots.filter((r) => p === r || p.startsWith(r.replace(/\/$/, "") + "/")).sort((a, b) => b.length - a.length)[0];
+  if (!root) return p;
+  const rest = p.slice(root.length).replace(/^\//, "");
+  if (roots.length < 2) return rest;
+  return [root.split("/").filter(Boolean).pop() ?? root, rest].filter(Boolean).join("/");
+}

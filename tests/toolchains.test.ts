@@ -74,3 +74,44 @@ test("Android images that no emulator uses", async () => {
   expect(existsSync(join(sdk, "android-34/google_apis/arm64-v8a/system.img"))).toBe(true);
   expect(avdImage("image.sysdir.1 = system-images/x/y/z/\n")).toBe("system-images/x/y/z");
 });
+
+test("version files: .python-version, rust-toolchain.toml, .tool-versions", async () => {
+  const { specsIn } = await import("../src/core/toolchains");
+  expect(specsIn("python", "/p/.python-version", "3.11.4\n3.12\n")).toEqual(["3.11.4", "3.12"]);
+  expect(specsIn("rust", "/p/rust-toolchain.toml", '[toolchain]\nchannel = "1.75"\n')).toEqual(["1.75"]);
+  expect(specsIn("node", "/p/.tool-versions", "nodejs 20.11.1\npython 3.10.4 3.12.1\n")).toEqual(["20.11.1"]);
+  expect(specsIn("python", "/p/.tool-versions", "nodejs 20.11.1\npython 3.10.4 3.12.1\n")).toEqual(["3.10.4", "3.12.1"]);
+  expect(specsIn("node", "/p/.python-version", "3.11\n")).toEqual([]);
+});
+
+test("unused Python versions: kept when a project or a virtualenv uses them", async () => {
+  const { unusedPythonVersions, pythonVersionOf } = await import("../src/core/toolchains");
+  expect(pythonVersionOf("cpython-3.12.4-macos-aarch64-none")).toBe("3.12.4");
+  expect(pythonVersionOf("pypy3.10-7.3.15")).toBeNull();
+  const { root, sys } = sandbox();
+  const pyenv = join(sys.home, ".pyenv/versions");
+  for (const v of ["3.9.18", "3.10.4", "3.11.4", "3.12.1"]) touch(join(pyenv, v, "bin/python"), 5_000);
+  touch(join(root, "proj/.python-version"), 0);
+  writeFileSync(join(root, "proj/.python-version"), "3.11\n");
+  const venvHome = join(pyenv, "3.10.4");
+  const items = await unusedPythonVersions(sys, [join(root, "proj/.python-version")], [venvHome]);
+  // 3.12.1 is the newest, 3.11.4 is asked for, 3.10.4 runs a venv: only 3.9.18 can go.
+  expect(items.map((i) => i.label)).toEqual(["3.9.18"]);
+  expect(items[0].manager).toBe("pyenv");
+});
+
+test("unused Rust toolchains: pinned ones nobody asks for, never channels or the default", async () => {
+  const { unusedRustToolchains } = await import("../src/core/toolchains");
+  const installed = [
+    "stable-aarch64-apple-darwin",
+    "nightly-aarch64-apple-darwin",
+    "nightly-2024-01-01-aarch64-apple-darwin",
+    "1.70.0-aarch64-apple-darwin",
+    "1.75.0-aarch64-apple-darwin",
+    "1.80.1-aarch64-apple-darwin",
+  ];
+  expect(unusedRustToolchains(installed, ["1.75"], "1.80.1-aarch64-apple-darwin")).toEqual([
+    "nightly-2024-01-01-aarch64-apple-darwin",
+    "1.70.0-aarch64-apple-darwin",
+  ]);
+});

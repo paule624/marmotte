@@ -1,10 +1,24 @@
 /** What only the desktop app does: the menu bar, notifications, launch at login. No-ops in the browser demo. */
 import { inTauri } from "./api";
 
-export async function setTrayText(status: string, open: string, quit: string): Promise<void> {
+/** One line of the menu bar menu. Ids starting with `win:` also bring the window to the front. */
+export type TrayEntry =
+  | { kind: "item"; id: string; text: string; enabled?: boolean; accelerator?: string }
+  | { kind: "check"; id: string; text: string; checked: boolean }
+  | { kind: "submenu"; text: string; items: TrayEntry[] }
+  | { kind: "separator" };
+
+export async function setTrayMenu(entries: TrayEntry[], tooltip: string): Promise<void> {
   if (!inTauri) return;
   const { invoke } = await import("@tauri-apps/api/core");
-  await invoke("set_tray_text", { status, open, quit }).catch(() => {});
+  await invoke("set_tray_menu", { entries, tooltip }).catch(() => {});
+}
+
+/** Clicks on the menu bar menu. Returns a function that stops listening. */
+export async function onTrayAction(handler: (id: string) => void): Promise<() => void> {
+  if (!inTauri) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen<string>("tray-action", (e) => handler(e.payload));
 }
 
 /** Show a system notification, asking for permission the first time. */

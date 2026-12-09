@@ -1,0 +1,21 @@
+name: Bug
+description: Something else that doesn't work.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: input
+    id: version
+    attributes:
+      label: Marmotte version and system
+      placeholder: 0.2.0, macOS 15.2, Apple chip
+    validations:
+      required: true

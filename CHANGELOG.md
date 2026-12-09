@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to Marmotte. Versions follow [semantic versioning](https://semver.org).
+
+## 0.3.0 — 2026-12-09
+
+### Added
+- **Several folders** to watch (`~/dev`, `~/Documents`, an external drive), and folders to ignore entirely.
+- **Automatic sleep** (opt-in): idle projects are announced by a notification, then put to sleep 24 hours later, always to the Trash.
+- **Report** tab: what Marmotte has freed since day one, month by month, and a journal of every action.
+- Pantry: unused **Python** (pyenv, uv) and **Rust** (rustup) versions. A Python a virtualenv runs on is never offered.
+- Version files from asdf and mise (`.tool-versions`) are read too.
+- A richer **menu bar** menu: the biggest projects ready to sleep, wake-ups, the queue, the Pantry, the Report, Rescan and settings, without opening the window.
+
+### Fixed
+- The page behind the sleep preview no longer scrolls with it.
+- The Report now counts projects put to sleep before it existed.
+
+## 0.2.0 — 2026-12-09
+
+### Added
+- A **preview before every sleep**: folders, Docker images and wake-up commands, with a warning above 5 GB.
+- **Menu bar**: closing the window keeps Marmotte running; it rescans every 6 hours and notifies when projects can sleep.
+- **Open at login** option.
+- **Automatic updates** from GitHub releases (signed).
+- Settings are remembered, the last folder is scanned again at launch.
+- Search projects; **keep a project awake** so it is never offered for sleep.
+
+## 0.1.0 — 2026-12-08
+
+First release: find idle projects, put them to sleep (Trash by default), wake them up with the right command. Docker images per project, the Pantry (global caches, Docker, unused Node versions, simulators, Android images), duplicates, recipes for Final Cut Pro, Premiere Pro, Lightroom and DaVinci Resolve. macOS and Linux.

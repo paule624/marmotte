@@ -293,14 +293,21 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> 
 #[cfg(desktop)]
 mod tray;
 
-/// The tray menu's text: what the last scan found, and the items in the app's language.
+/// The tray menu, built by the frontend (it knows the projects and the app's language).
 /// Does nothing where there is no tray (Android).
+#[cfg(desktop)]
 #[tauri::command]
-#[allow(unused_variables)]
-fn set_tray_text(app: tauri::AppHandle, status: String, open: String, quit: String) {
-    #[cfg(desktop)]
-    tray::set_text(&app, &status, &open, &quit);
+fn set_tray_menu(
+    app: tauri::AppHandle,
+    entries: Vec<tray::Entry>,
+    tooltip: String,
+) -> Result<(), String> {
+    tray::set_menu(&app, &entries, &tooltip).map_err(|e| e.to_string())
 }
+
+#[cfg(not(desktop))]
+#[tauri::command]
+fn set_tray_menu() {}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -330,7 +337,7 @@ pub fn run() {
             sys_hash,
             sys_remove,
             sys_run,
-            set_tray_text
+            set_tray_menu
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

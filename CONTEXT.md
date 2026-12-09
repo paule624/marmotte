@@ -14,5 +14,5 @@
 | **Burrow** | The sleeping Projects, stored in `burrow.toml` in the app's data folder. Never inside a Project |
 | **Duplicate** | A file stored more than once, identical byte for byte. The oldest copy is kept |
 | **Protected place** | Where tools install themselves (`~/.nvm`, hidden home folders, `lib/node_modules`): never scanned, never removed |
-| **Pantry** | What belongs to no Project: shared caches (`~/Library/Developer/Xcode/DerivedData`), Docker build cache and unused images, Node versions no project asks for, unavailable iOS simulators. You empty them, you don't put them to sleep |
+| **Pantry** | What belongs to no Project: shared caches (`~/Library/Developer/Xcode/DerivedData`), Docker build cache and unused images, Node, Python and Rust versions no project asks for, unavailable iOS simulators. You empty them, you don't put them to sleep |
 | **Safety** | `safe` (regenerable) or `caution` (check first) |

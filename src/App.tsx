@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  cleanCaches, defaultRoot, emptyDocker, findDuplicates, planSleep, removeDuplicate, removeToolchain, inTauri, pickFolder, scan, sleepProject, wakeProject,
-  type DuplicateGroup, type DuplicateReport, type Overview, type SleepPlan, type Project, type SleepRecord,
+  cleanCaches, defaultRoot, emptyDocker, findDuplicates, history, planSleep, removeDuplicate, removeToolchain, inTauri, scan, sleepProject, wakeProject,
+  type DuplicateGroup, type DuplicateReport, type HistorySummary, type Overview, type SleepPlan, type Project, type SleepRecord,
 } from "./api";
+import { autoSleepStep, loadPending, savePending, type AutoSleep, type Pending } from "./autosleep";
 import { Burrow } from "./Burrow";
 import { Duplicates } from "./Duplicates";
+import { Folders } from "./Folders";
+import { History } from "./History";
 import { SleepConfirm } from "./SleepConfirm";
-import { bytes, daysAgo, msg, num } from "./format";
-import { t } from "./i18n";
+import { ago, bytes, daysAgo, msg, num } from "./format";
+import { lang, t } from "./i18n";
 import { Marmot } from "./Marmot";
 import { Pantry } from "./Pantry";
-import { checkUpdate, launchAtLogin, newlyReady, notify, setLaunchAtLogin, setTrayText, type Update } from "./desktop";
+import { checkUpdate, launchAtLogin, newlyReady, notify, onTrayAction, setLaunchAtLogin, setTrayMenu, type TrayEntry, type Update } from "./desktop";
 import { loadPrefs, matches, savePrefs } from "./prefs";
 import { ProjectCard } from "./ProjectCard";
 import "./App.css";
@@ -18,12 +21,13 @@ import "./App.css";
 const thresholds = [30, 90, 180];
 /** While the app sits in the menu bar, it looks again this often. */
 const RESCAN_EVERY_MS = 6 * 60 * 60 * 1000;
-type Tab = "awake" | "asleep" | "pantry" | "dups";
+type Tab = "awake" | "asleep" | "pantry" | "dups" | "history";
 type Log = { root: string; name: string; lines: string[]; error?: string; done?: boolean };
 
 export default function App() {
   const [prefs] = useState(loadPrefs);
-  const [root, setRoot] = useState(prefs.root);
+  const [roots, setRoots] = useState<string[]>(prefs.roots);
+  const [ignore, setIgnore] = useState<string[]>(prefs.ignore);
   const [data, setData] = useState<Overview | null>(null);
   const [scanning, setScanning] = useState<number | null>(null);
   const [tab, setTab] = useState<Tab>("awake");
@@ -32,6 +36,13 @@ export default function App() {
   const [permanent, setPermanent] = useState(prefs.permanent);
   const [keepAwake, setKeepAwake] = useState<Set<string>>(new Set(prefs.keepAwake));
   const [query, setQuery] = useState("");
+  /** When the last scan finished, for the menu bar. */
+  const [scannedAt, setScannedAt] = useState<number | null>(null);
+  const [hist, setHist] = useState<HistorySummary | null>(null);
+  const refreshHistory = () => history().then(setHist).catch(() => {});
+  const [autoSleep, setAutoSleep] = useState<AutoSleep>(prefs.autoSleep);
+  /** Projects announced for automatic sleep, and when. */
+  const [pending, setPending] = useState<Pending>(loadPending);
   /** Launch at login: null where the platform can't do it (or in the browser demo). */
   const [atLogin, setAtLogin] = useState<boolean | null>(null);
   const [update, setUpdate] = useState<Update | null>(null);
@@ -53,14 +64,14 @@ export default function App() {
 
   // A folder scanned before is scanned again at launch; the first time, the app waits for a click.
   useEffect(() => {
-    if (prefs.root) runScan(prefs.root);
-    else defaultRoot().then(setRoot);
+    if (prefs.scanned && prefs.roots.length) runScan(prefs.roots, prefs.ignore);
+    else if (!prefs.roots.length) defaultRoot().then((r) => setRoots([r]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    savePrefs({ root: data?.root ?? prefs.root, threshold, sortBy, permanent, keepAwake: [...keepAwake] });
-  }, [data?.root, prefs.root, threshold, sortBy, permanent, keepAwake]);
+    savePrefs({ roots, ignore, scanned: prefs.scanned || data != null, threshold, sortBy, permanent, keepAwake: [...keepAwake], autoSleep });
+  }, [roots, ignore, data, prefs.scanned, threshold, sortBy, permanent, keepAwake, autoSleep]);
 
   useEffect(() => {
     launchAtLogin().then(setAtLogin);
@@ -87,6 +98,14 @@ export default function App() {
     }
   }
 
+  /** New folders to watch or to leave alone: remember them and look again. */
+  function changeFolders(rs: string[], ig: string[]) {
+    setRoots(rs);
+    setIgnore(ig);
+    setDups(null);
+    if (data) runScan(rs, ig);
+  }
+
   function toggleKeepAwake(root: string) {
     setKeepAwake((s) => {
       const n = new Set(s);
@@ -107,11 +126,6 @@ export default function App() {
   const ready = projects.filter(isReady);
   const readyBytes = ready.reduce((s, p) => s + p.totalBytes, 0);
   // The menu bar says what the last scan found.
-  useEffect(() => {
-    if (!data) return;
-    setTrayText(ready.length ? t().trayReady(ready.length, bytes(readyBytes)) : t().trayNothing, t().trayOpen, t().trayQuit);
-  }, [data, ready.length, readyBytes]);
-
   // After each scan, announce projects that just became ready (not when the user is looking at the window).
   useEffect(() => {
     if (!data) return;
@@ -127,14 +141,39 @@ export default function App() {
   const idle = useRef(true);
   idle.current = scanning == null && busy == null && queued.size === 0 && !confirm;
   useEffect(() => {
-    if (!inTauri || !data?.root) return;
-    const folder = data.root;
+    if (!inTauri || !data) return;
+    const { roots, ignore } = data;
     const timer = setInterval(() => {
-      if (idle.current) runScan(folder);
+      if (idle.current) runScan(roots, ignore);
     }, RESCAN_EVERY_MS);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data?.root]);
+  }, [data?.roots.join("\n"), data?.ignore.join("\n")]);
+
+  // Automatic sleep, after each scan: announce newly idle projects, and put to sleep (to the Trash,
+  // never for good) those announced a day ago that are still idle and not kept awake.
+  useEffect(() => {
+    if (!data) return;
+    if (!autoSleep.on || !inTauri) {
+      if (Object.keys(pending).length) { setPending({}); savePending({}); }
+      return;
+    }
+    const idleFor = (p: Project) => (daysAgo(p.lastActivity) ?? 0) >= autoSleep.days;
+    const candidates = data.awake.filter((p) => !keepAwake.has(p.root) && idleFor(p) && !queuedRef.current.has(p.root) && busy !== p.root);
+    const step = autoSleepStep(candidates.map((p) => p.root), pending, Math.floor(Date.now() / 1000));
+    setPending(step.pending);
+    savePending(step.pending);
+    const pick = (roots: string[]) => candidates.filter((p) => roots.includes(p.root));
+    const size = (ps: Project[]) => bytes(ps.reduce((s, p) => s + p.totalBytes, 0));
+    const asleep = pick(step.sleep);
+    if (asleep.length) {
+      for (const p of asleep) doSleep(p, false, true);
+      notify(t().autoSleptTitle(asleep.length), t().autoSleptBody(size(asleep)));
+    }
+    const announced = pick(step.announce);
+    if (announced.length) notify(t().autoSoonTitle(announced.length), t().autoSoonBody(size(announced)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, autoSleep.on, autoSleep.days]);
 
   const shown = query ? projects.filter((p) => matches(query, [p.name, p.root, ...p.ecosystems])) : projects;
   const sleeping = data?.sleeping ?? [];
@@ -144,15 +183,78 @@ export default function App() {
     (data?.dockerPantry ?? []).reduce((s, d) => s + d.reclaimableBytes, 0) +
     (data?.toolchains ?? []).reduce((s, x) => s + x.sizeBytes, 0);
 
-  async function runScan(folder = root) {
+  // The menu bar menu: what can sleep (biggest first), what sleeps, the queue, quick actions and settings.
+  useEffect(() => {
+    if (!data) return;
+    const top = [...ready].sort((a, b) => b.totalBytes - a.totalBytes).slice(0, 8);
+    const asleep = [...sleeping].sort((a, b) => b.sleptAt - a.sleptAt).slice(0, 8);
+    const busyName = busy ? (data.awake.find((p) => p.root === busy)?.name ?? sleeping.find((r) => r.project === busy)?.name ?? "") : "";
+    const headline = ready.length ? t().trayReady(ready.length, bytes(readyBytes)) : t().trayNothing;
+    const entries: TrayEntry[] = [
+      { kind: "item", id: "status", text: headline, enabled: false },
+      ...(busy ? [{ kind: "item" as const, id: "busy", text: t().trayBusy(busyName, queued.size), enabled: false }] : []),
+      { kind: "separator" },
+      ...top.map((p) => ({
+        kind: "item" as const,
+        id: `win:sleep:${p.root}`,
+        text: `${p.name} · ${bytes(p.totalBytes)} · ${ago(p.lastActivity)}`,
+        enabled: busy !== p.root && !queued.has(p.root),
+      })),
+      ...(ready.length > 1 ? [{ kind: "item" as const, id: "win:sleepAll", text: t().traySleepAll(ready.length, bytes(readyBytes)) }] : []),
+      ...(top.length ? [{ kind: "separator" as const }] : []),
+      {
+        kind: "submenu",
+        text: t().trayAsleep(sleeping.length),
+        items: asleep.map((r) => ({ kind: "item" as const, id: `wake:${r.project}`, text: t().trayWake(r.name, bytes(r.freedBytes)), enabled: busy !== r.project && !queued.has(r.project) })),
+      },
+      { kind: "item", id: "win:tab:pantry", text: t().trayPantry(bytes(pantryBytes)), enabled: pantryBytes > 0 },
+      { kind: "item", id: "win:tab:history", text: t().trayReport(bytes(hist?.freedBytes ?? 0)) },
+      { kind: "separator" },
+      { kind: "item", id: "scan", text: scanning != null ? t().trayScanning : t().trayRescan(scannedAt ? new Date(scannedAt * 1000).toLocaleTimeString(lang === "fr" ? "fr-FR" : "en-US", { hour: "2-digit", minute: "2-digit" }) : ""), enabled: scanning == null },
+      { kind: "check", id: "toggle:auto", text: t().trayAuto(t().months(autoSleep.days / 30)), checked: autoSleep.on },
+      ...(atLogin != null ? [{ kind: "check" as const, id: "toggle:login", text: t().launchAtLogin, checked: atLogin }] : []),
+      { kind: "separator" },
+      { kind: "item", id: "open", text: t().trayOpen },
+      { kind: "item", id: "quit", text: t().trayQuit, accelerator: "CmdOrCtrl+Q" },
+    ];
+    setTrayMenu(entries, headline);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, ready.length, readyBytes, busy, queued, pantryBytes, hist?.freedBytes, scanning == null, scannedAt, autoSleep, atLogin]);
+
+  // Clicks in the menu bar menu. A ref keeps the handler current without listening again.
+  const trayHandler = useRef<(id: string) => void>(() => {});
+  trayHandler.current = (id: string) => {
+    if (!data) return;
+    if (id === "scan") runScan();
+    else if (id === "win:sleepAll") { setTab("awake"); askSleep(ready); }
+    else if (id.startsWith("win:sleep:")) {
+      const p = data.awake.find((x) => x.root === id.slice(10));
+      if (p) { setTab("awake"); askSleep([p]); }
+    } else if (id.startsWith("wake:")) {
+      const r = sleeping.find((x) => x.project === id.slice(5));
+      if (r) doWake(r);
+    } else if (id === "win:tab:pantry") setTab("pantry");
+    else if (id === "win:tab:history") setTab("history");
+    else if (id === "toggle:auto") setAutoSleep((a) => ({ ...a, on: !a.on }));
+    else if (id === "toggle:login" && atLogin != null) toggleLaunchAtLogin(!atLogin);
+  };
+  useEffect(() => {
+    let stop = () => {};
+    onTrayAction((id) => trayHandler.current(id)).then((s) => (stop = s));
+    return () => stop();
+  }, []);
+
+  async function runScan(rs = roots, ig = ignore) {
     setScanning(0);
     setError(null);
     try {
-      setData(await scan(folder, setScanning));
+      setData(await scan(rs, ig, setScanning));
+      setScannedAt(Math.floor(Date.now() / 1000));
     } catch (e) {
       setError(msg(e));
     } finally {
       setScanning(null);
+      refreshHistory();
     }
   }
 
@@ -173,17 +275,17 @@ export default function App() {
         await job();
       } finally {
         setBusy(null);
+        refreshHistory();
       }
     });
   }
 
   const cancel = (root: string) => setQueue((s) => s.delete(root));
 
-  function doSleep(p: Project) {
-    const perm = permanent;
+  function doSleep(p: Project, perm = permanent, auto = false) {
     enqueue(p.root, async () => {
       try {
-        const rec = await sleepProject(p, perm);
+        const rec = await sleepProject(p, perm, auto);
         setData((d) => d && {
           ...d,
           awake: d.awake.filter((x) => x.root !== p.root),
@@ -236,12 +338,14 @@ export default function App() {
     const [out] = await cleanCaches([path], permanent);
     if (out.ok) setData((d) => d && { ...d, caches: d.caches.filter((c) => c.path !== path) });
     else setError(`${path}: ${out.error}`);
+    refreshHistory();
   }
 
   async function clearDocker(id: string) {
     try {
       await emptyDocker(id);
       setData((d) => d && { ...d, dockerPantry: d.dockerPantry.filter((x) => x.id !== id) });
+      refreshHistory();
     } catch (e) {
       setError(msg(e));
     }
@@ -251,6 +355,7 @@ export default function App() {
     try {
       await removeToolchain(id, permanent);
       setData((d) => d && { ...d, toolchains: d.toolchains.filter((x) => x.id !== id) });
+      refreshHistory();
     } catch (e) {
       setError(msg(e));
     }
@@ -260,7 +365,7 @@ export default function App() {
     setDupSearch(0);
     setError(null);
     try {
-      setDups(await findDuplicates(root, setDupSearch));
+      setDups(await findDuplicates(roots, ignore, setDupSearch));
     } catch (e) {
       setError(msg(e));
     } finally {
@@ -286,6 +391,7 @@ export default function App() {
         setRemoving((s) => { const n = new Set(s); n.delete(copy); return n; });
       }
     }
+    refreshHistory();
   }
 
   const tabs: { id: Tab; label: string; badge: string }[] = [
@@ -293,6 +399,7 @@ export default function App() {
     { id: "asleep", label: t().tabAsleep, badge: sleeping.length ? `${sleeping.length} · ${bytes(freedBytes)}` : "0" },
     { id: "pantry", label: t().tabPantry, badge: bytes(pantryBytes) },
     { id: "dups", label: t().tabDups, badge: dups ? bytes(dups.wastedBytes) : "" },
+    { id: "history", label: t().tabHistory, badge: hist?.freedBytes ? bytes(hist.freedBytes) : "" },
   ];
 
   return (
@@ -312,9 +419,8 @@ export default function App() {
           </nav>
         )}
         <div className="folder">
-          <code title={root}>{root || "…"}</code>
-          {inTauri && <button className="link" onClick={async () => { const p = await pickFolder(); if (p) setRoot(p); }}>{t().change}</button>}
-          <button className="primary" onClick={() => runScan()} disabled={scanning != null || !root}>
+          <Folders roots={roots} ignore={ignore} disabled={scanning != null} onChange={changeFolders} />
+          <button className="primary" onClick={() => runScan()} disabled={scanning != null || !roots.length}>
             {scanning != null ? t().folders(num(scanning)) : data ? t().rescan : t().find}
           </button>
         </div>
@@ -383,8 +489,8 @@ export default function App() {
             </div>
             <section className="grid">
               {shown.length ? shown.map((p) => (
-                <ProjectCard key={p.root} p={p} root={data.root} ready={isReady(p)} busy={busy === p.root}
-                  queued={queued.has(p.root)} keptAwake={keepAwake.has(p.root)} onToggleKeepAwake={toggleKeepAwake}
+                <ProjectCard key={p.root} p={p} roots={data.roots} ready={isReady(p)} busy={busy === p.root}
+                  queued={queued.has(p.root)} keptAwake={keepAwake.has(p.root)} sleepsSoon={p.root in pending} onToggleKeepAwake={toggleKeepAwake}
                   onSleep={(p) => askSleep([p])} onCancel={cancel} />
               )) : <p className="muted">{projects.length ? t().noMatch(query) : t().allAsleep}</p>}
             </section>
@@ -394,8 +500,10 @@ export default function App() {
             {sleeping.length > 0 && <p className="muted small">{t().trashHint}</p>}
             <Burrow sleeping={[...sleeping].sort((a, b) => b.freedBytes - a.freedBytes)} waking={busy} queued={queued} onWake={doWake} onCancel={cancel} />
           </>
+        ) : tab === "history" ? (
+          <History h={hist} />
         ) : tab === "dups" ? (
-          <Duplicates root={root} report={dups} searching={dupSearch} removing={removing}
+          <Duplicates roots={roots} report={dups} searching={dupSearch} removing={removing}
             onSearch={searchDups} onRemove={trashCopies} />
         ) : (
           <Pantry caches={data.caches} docker={data.dockerPantry} toolchains={data.toolchains} onEmpty={clearCache} onEmptyDocker={clearDocker} onRemoveToolchain={clearToolchain} />
@@ -410,6 +518,14 @@ export default function App() {
       {data && (
         <footer className="bottom small muted">
           <label><input type="checkbox" checked={permanent} onChange={(e) => setPermanent(e.target.checked)} /> {t().permanent}</label>
+          {inTauri && (
+            <label>
+              <input type="checkbox" checked={autoSleep.on} onChange={(e) => setAutoSleep((a) => ({ ...a, on: e.target.checked }))} /> {t().autoSleep}{" "}
+              <select value={autoSleep.days} onChange={(e) => setAutoSleep((a) => ({ ...a, days: Number(e.target.value) }))}>
+                {[90, 180, 365].map((d) => <option key={d} value={d}>{t().months(d / 30)}</option>)}
+              </select>
+            </label>
+          )}
           {atLogin != null && (
             <label><input type="checkbox" checked={atLogin} onChange={(e) => toggleLaunchAtLogin(e.target.checked)} /> {t().launchAtLogin}</label>
           )}
