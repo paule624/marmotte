@@ -33,6 +33,7 @@ Cleaners (`npkill`, `kondo`, DaisyDisk, CleanMyMac) answer "what takes up space?
 - **The project, not the folder.** A pnpm monorepo is *one* project, woken up by *one* `pnpm install` at its root.
 - **Inactivity, not size.** 1, 3 or 6 months without a commit.
 - **Docker too**: the images a project's compose file built go to sleep with it, and `docker compose build` brings them back.
+- **Game engines and mobile too**: Unity (`Library`, `Temp`), Unreal (`Intermediate`, `DerivedDataCache`), Godot, Xcode and SwiftPM builds, Carthage, Android NDK (`.cxx`), Visual Studio's `.vs`.
 - **Not only code**: recipes for Final Cut Pro (render files, proxies), Premiere Pro (previews, media cache), Lightroom (previews) and DaVinci Resolve (render cache).
 - **Duplicates**: files stored twice or more, identical byte for byte (size, then a BLAKE3 hash). The oldest copy is kept, the others can go to the Trash.
 - **The Pantry** holds what belongs to no project: global caches, Docker build cache, Node, Python (pyenv, uv) and Rust (rustup) versions no project or virtualenv uses, iOS simulators whose runtime is gone, simulator runtimes older than the newest of their platform, Android emulator images no emulator uses.
