@@ -32,7 +32,8 @@ export async function clean(
   return out;
 }
 
-async function check(sys: Sys, rules: Rules, p: string): Promise<void> {
+/** Throws unless `p` may be removed: the same check `clean` runs right before removing. */
+export async function check(sys: Sys, rules: Rules, p: string): Promise<void> {
   const [st] = await sys.stat([p]);
   if (!st) throw new Error("not found");
   if (st.kind !== "dir") throw new Error("not a folder (or a symlink)");

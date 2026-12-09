@@ -1,5 +1,6 @@
 /** What the app asks the engine for. One object per running app, around one `Sys`. */
-import { clean, type CleanOutcome } from "./clean";
+import { check, clean, type CleanOutcome } from "./clean";
+import { builtinRules } from "./rules";
 import { findDuplicates, removeDuplicate, type DuplicateReport } from "./duplicates";
 import { dockerPantry, emptyDockerPantry, type DockerPantryItem } from "./docker";
 import { attachDocker, groupProjects, type Project } from "./projects";
@@ -20,6 +21,18 @@ export interface Overview {
   dockerPantry: DockerPantryItem[];
   toolchains: ToolchainItem[];
   dirsVisited: number;
+}
+
+/** What putting a project to sleep would do, without doing it. */
+export interface SleepPlan {
+  root: string;
+  name: string;
+  /** Every folder, with the verdict of the safety check that runs before removal. */
+  folders: { path: string; label: string; kind: string; sizeBytes: number; ok: boolean; reason: string | null }[];
+  dockerImages: { name: string; sizeBytes: number }[];
+  wake: WakeCommand[];
+  /** What would really be freed: folders that pass the check, plus Docker images. */
+  totalBytes: number;
 }
 
 export class Engine {
@@ -75,6 +88,33 @@ export class Engine {
     const project = projects.find((p) => p.root === root);
     if (!project) throw new Error("nothing left to put to sleep in this project");
     return sleep(this.sys, await this.burrow(), project, permanent);
+  }
+
+  /** Dry run: scan the project again and check every folder, but remove nothing. */
+  async planSleep(root: string): Promise<SleepPlan> {
+    const report = await scanProjects(this.sys, root);
+    const projects = await attachDocker(this.sys, await groupProjects(this.sys, report.findings, path.parent(root)));
+    const project = projects.find((p) => p.root === root);
+    if (!project) throw new Error("nothing left to put to sleep in this project");
+    const folders: SleepPlan["folders"] = [];
+    for (const f of project.findings) {
+      let reason: string | null = null;
+      try {
+        await check(this.sys, builtinRules(), f.path);
+      } catch (e) {
+        reason = e instanceof Error ? e.message : String(e);
+      }
+      folders.push({ path: f.path, label: path.relative(root, f.path), kind: f.ruleName, sizeBytes: f.sizeBytes, ok: reason === null, reason });
+    }
+    const dockerImages = project.docker?.images.map((i) => ({ name: i.name, sizeBytes: i.sizeBytes })) ?? [];
+    return {
+      root,
+      name: project.name,
+      folders,
+      dockerImages,
+      wake: await wakePlan(this.sys, project),
+      totalBytes: folders.filter((f) => f.ok).reduce((s, f) => s + f.sizeBytes, 0) + dockerImages.reduce((s, i) => s + i.sizeBytes, 0),
+    };
   }
 
   async wakeProject(root: string, onLine: (line: string) => void): Promise<void> {

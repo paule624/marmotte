@@ -1,6 +1,6 @@
 /** What the UI calls. In Tauri, the TypeScript engine (src/core) runs here, in the web view. */
 import type { CleanOutcome } from "./core/clean";
-import { Engine, type Overview, type ProjectView } from "./core/engine";
+import { Engine, type Overview, type ProjectView, type SleepPlan } from "./core/engine";
 import type { SleepRecord } from "./core/sleep";
 import type { DuplicateReport } from "./core/duplicates";
 import { mockDuplicates, mockOverview } from "./mock";
@@ -8,7 +8,7 @@ import { tauriSys } from "./tauri-sys";
 
 export type { CleanOutcome } from "./core/clean";
 export type { DockerFootprint, DockerPantryItem } from "./core/docker";
-export type { Overview } from "./core/engine";
+export type { Overview, SleepPlan } from "./core/engine";
 export type { Safety } from "./core/rules";
 export type { Finding } from "./core/scan";
 export type { SleepRecord, SleptItem, WakeCommand } from "./core/sleep";
@@ -42,6 +42,19 @@ export async function scan(root: string, onProgress: (dirs: number) => void): Pr
     return mockOverview(root);
   }
   return (await getEngine()).overview(root, onProgress);
+}
+
+/** Dry run: what putting `p` to sleep would remove, checked but untouched. */
+export async function planSleep(p: Project): Promise<SleepPlan> {
+  if (!inTauri) {
+    await wait(150);
+    const folders = p.findings.map((f) => ({
+      path: f.path, label: f.path.slice(p.root.length + 1), kind: f.ruleName, sizeBytes: f.sizeBytes, ok: true, reason: null,
+    }));
+    const dockerImages = p.docker?.images.map((i) => ({ name: i.name, sizeBytes: i.sizeBytes })) ?? [];
+    return { root: p.root, name: p.name, folders, dockerImages, wake: p.wake, totalBytes: p.totalBytes };
+  }
+  return (await getEngine()).planSleep(p.root);
 }
 
 export async function sleepProject(p: Project, permanent: boolean): Promise<SleepRecord> {
