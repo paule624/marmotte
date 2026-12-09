@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  cleanCaches, defaultRoot, emptyDocker, findDuplicates, planSleep, removeDuplicate, removeToolchain, inTauri, scan, sleepProject, wakeProject,
-  type DuplicateGroup, type DuplicateReport, type Overview, type SleepPlan, type Project, type SleepRecord,
+  cleanCaches, defaultRoot, emptyDocker, findDuplicates, history, planSleep, removeDuplicate, removeToolchain, inTauri, scan, sleepProject, wakeProject,
+  type DuplicateGroup, type DuplicateReport, type HistorySummary, type Overview, type SleepPlan, type Project, type SleepRecord,
 } from "./api";
 import { autoSleepStep, loadPending, savePending, type AutoSleep, type Pending } from "./autosleep";
 import { Burrow } from "./Burrow";
 import { Duplicates } from "./Duplicates";
 import { Folders } from "./Folders";
+import { History } from "./History";
 import { SleepConfirm } from "./SleepConfirm";
 import { bytes, daysAgo, msg, num } from "./format";
 import { t } from "./i18n";
@@ -20,7 +21,7 @@ import "./App.css";
 const thresholds = [30, 90, 180];
 /** While the app sits in the menu bar, it looks again this often. */
 const RESCAN_EVERY_MS = 6 * 60 * 60 * 1000;
-type Tab = "awake" | "asleep" | "pantry" | "dups";
+type Tab = "awake" | "asleep" | "pantry" | "dups" | "history";
 type Log = { root: string; name: string; lines: string[]; error?: string; done?: boolean };
 
 export default function App() {
@@ -35,6 +36,8 @@ export default function App() {
   const [permanent, setPermanent] = useState(prefs.permanent);
   const [keepAwake, setKeepAwake] = useState<Set<string>>(new Set(prefs.keepAwake));
   const [query, setQuery] = useState("");
+  const [hist, setHist] = useState<HistorySummary | null>(null);
+  const refreshHistory = () => history().then(setHist).catch(() => {});
   const [autoSleep, setAutoSleep] = useState<AutoSleep>(prefs.autoSleep);
   /** Projects announced for automatic sleep, and when. */
   const [pending, setPending] = useState<Pending>(loadPending);
@@ -167,7 +170,7 @@ export default function App() {
     const size = (ps: Project[]) => bytes(ps.reduce((s, p) => s + p.totalBytes, 0));
     const asleep = pick(step.sleep);
     if (asleep.length) {
-      for (const p of asleep) doSleep(p, false);
+      for (const p of asleep) doSleep(p, false, true);
       notify(t().autoSleptTitle(asleep.length), t().autoSleptBody(size(asleep)));
     }
     const announced = pick(step.announce);
@@ -192,6 +195,7 @@ export default function App() {
       setError(msg(e));
     } finally {
       setScanning(null);
+      refreshHistory();
     }
   }
 
@@ -212,16 +216,17 @@ export default function App() {
         await job();
       } finally {
         setBusy(null);
+        refreshHistory();
       }
     });
   }
 
   const cancel = (root: string) => setQueue((s) => s.delete(root));
 
-  function doSleep(p: Project, perm = permanent) {
+  function doSleep(p: Project, perm = permanent, auto = false) {
     enqueue(p.root, async () => {
       try {
-        const rec = await sleepProject(p, perm);
+        const rec = await sleepProject(p, perm, auto);
         setData((d) => d && {
           ...d,
           awake: d.awake.filter((x) => x.root !== p.root),
@@ -274,12 +279,14 @@ export default function App() {
     const [out] = await cleanCaches([path], permanent);
     if (out.ok) setData((d) => d && { ...d, caches: d.caches.filter((c) => c.path !== path) });
     else setError(`${path}: ${out.error}`);
+    refreshHistory();
   }
 
   async function clearDocker(id: string) {
     try {
       await emptyDocker(id);
       setData((d) => d && { ...d, dockerPantry: d.dockerPantry.filter((x) => x.id !== id) });
+      refreshHistory();
     } catch (e) {
       setError(msg(e));
     }
@@ -289,6 +296,7 @@ export default function App() {
     try {
       await removeToolchain(id, permanent);
       setData((d) => d && { ...d, toolchains: d.toolchains.filter((x) => x.id !== id) });
+      refreshHistory();
     } catch (e) {
       setError(msg(e));
     }
@@ -324,6 +332,7 @@ export default function App() {
         setRemoving((s) => { const n = new Set(s); n.delete(copy); return n; });
       }
     }
+    refreshHistory();
   }
 
   const tabs: { id: Tab; label: string; badge: string }[] = [
@@ -331,6 +340,7 @@ export default function App() {
     { id: "asleep", label: t().tabAsleep, badge: sleeping.length ? `${sleeping.length} · ${bytes(freedBytes)}` : "0" },
     { id: "pantry", label: t().tabPantry, badge: bytes(pantryBytes) },
     { id: "dups", label: t().tabDups, badge: dups ? bytes(dups.wastedBytes) : "" },
+    { id: "history", label: t().tabHistory, badge: hist?.freedBytes ? bytes(hist.freedBytes) : "" },
   ];
 
   return (
@@ -431,6 +441,8 @@ export default function App() {
             {sleeping.length > 0 && <p className="muted small">{t().trashHint}</p>}
             <Burrow sleeping={[...sleeping].sort((a, b) => b.freedBytes - a.freedBytes)} waking={busy} queued={queued} onWake={doWake} onCancel={cancel} />
           </>
+        ) : tab === "history" ? (
+          <History h={hist} />
         ) : tab === "dups" ? (
           <Duplicates roots={roots} report={dups} searching={dupSearch} removing={removing}
             onSearch={searchDups} onRemove={trashCopies} />

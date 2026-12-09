@@ -137,3 +137,14 @@ main { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: 24px 28
 .folders-panel li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid #f0ede7; }
 .folders-panel li code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .folders-panel p { margin: 0 0 4px; }
+.history-net { text-align: right; }
+.history-net-n { font-size: 28px; font-weight: 700; }
+.months { display: flex; align-items: flex-end; gap: 10px; height: 140px; margin: 8px 0 24px; padding: 12px 16px; background: var(--card); border-radius: 14px; }
+.month { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; }
+.month .bar-wrap { flex: 1; width: 100%; display: flex; align-items: flex-end; }
+.month .bar { width: 100%; background: #5b66a3; border-radius: 6px 6px 2px 2px; }
+.journal { list-style: none; padding: 0; margin: 0; background: var(--card); border-radius: 14px; }
+.journal li { display: grid; grid-template-columns: 28px 1fr auto 110px; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid #f0ede7; }
+.journal li:last-child { border-bottom: 0; }
+.journal li span:last-child { text-align: right; }
+.journal-icon { text-align: center; }

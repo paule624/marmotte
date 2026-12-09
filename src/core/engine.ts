@@ -6,8 +6,9 @@ import { dockerPantry, emptyDockerPantry, type DockerPantryItem } from "./docker
 import { attachDocker, groupProjects, type Project } from "./projects";
 import { defaultScanOptions, distinctRoots, isIgnored, scanCaches, scanProjects, type Finding } from "./scan";
 import { Burrow, sleep, wake, wakePlan, type SleepRecord, type WakeCommand } from "./sleep";
-import { path, type Sys } from "./sys";
+import { now, path, type Sys } from "./sys";
 import { removeToolchain, toolchains, type ToolchainItem } from "./toolchains";
+import { History, type EventKind, type HistorySummary } from "./history";
 
 export interface ProjectView extends Project {
   wake: WakeCommand[];
@@ -43,6 +44,8 @@ export class Engine {
   private nodeVersionFiles: string[] = [];
   /** Interpreters the virtualenvs of the last scan were built on (`home =` in pyvenv.cfg): never removed. */
   private venvHomes: string[] = [];
+  /** The Pantry of the last scan, to know how big an item was once it is gone. */
+  private lastPantry = { caches: [] as Finding[], docker: [] as DockerPantryItem[], tools: [] as ToolchainItem[] };
 
   constructor(readonly sys: Sys) {}
 
@@ -86,6 +89,7 @@ export class Engine {
       dockerPantry(this.sys),
       toolchains(this.sys, this.nodeVersionFiles, this.venvHomes),
     ]);
+    this.lastPantry = { caches: caches.findings, docker, tools };
     return {
       roots: scanned,
       ignore,
@@ -99,12 +103,30 @@ export class Engine {
   }
 
   /** Scan `root` again (never trust the UI with paths to delete), then put that project to sleep. */
-  async sleepProject(root: string, permanent: boolean): Promise<SleepRecord> {
+  async sleepProject(root: string, permanent: boolean, auto = false): Promise<SleepRecord> {
     const report = await scanProjects(this.sys, root);
     const projects = await attachDocker(this.sys, await groupProjects(this.sys, report.findings, path.parent(root)));
     const project = projects.find((p) => p.root === root);
     if (!project) throw new Error("nothing left to put to sleep in this project");
-    return sleep(this.sys, await this.burrow(), project, permanent);
+    const rec = await sleep(this.sys, await this.burrow(), project, permanent);
+    await this.log("sleep", rec.name, rec.freedBytes, auto);
+    return rec;
+  }
+
+  async history(): Promise<History> {
+    return History.open(this.sys, path.join(this.sys.dataDir, "history.toml"));
+  }
+
+  async historySummary(): Promise<HistorySummary> {
+    return (await this.history()).summary();
+  }
+
+  private async log(kind: EventKind, name: string, bytes: number, auto = false): Promise<void> {
+    try {
+      await (await this.history()).add({ at: now(), kind, name, bytes, ...(auto ? { auto } : {}) });
+    } catch {
+      // The history is a bonus: never fail a sleep or a clean-up because of it.
+    }
   }
 
   /** Dry run: scan the project again and check every folder, but remove nothing. */
@@ -135,27 +157,41 @@ export class Engine {
   }
 
   async wakeProject(root: string, onLine: (line: string) => void): Promise<void> {
-    await wake(this.sys, await this.burrow(), root, onLine);
+    const burrow = await this.burrow();
+    const rec = burrow.get(root);
+    await wake(this.sys, burrow, root, onLine);
+    if (rec) await this.log("wake", rec.name, rec.freedBytes);
   }
 
-  cleanCaches(paths: string[], permanent: boolean): Promise<CleanOutcome[]> {
-    return clean(this.sys, paths, permanent);
+  async cleanCaches(paths: string[], permanent: boolean): Promise<CleanOutcome[]> {
+    const out = await clean(this.sys, paths, permanent);
+    for (const o of out.filter((o) => o.ok)) {
+      const f = this.lastPantry.caches.find((c) => c.path === o.path);
+      await this.log("cache", f?.ruleName ?? path.name(o.path), f?.sizeBytes ?? 0);
+    }
+    return out;
   }
 
-  emptyDocker(id: string): Promise<void> {
-    return emptyDockerPantry(this.sys, id);
+  async emptyDocker(id: string): Promise<void> {
+    await emptyDockerPantry(this.sys, id);
+    const d = this.lastPantry.docker.find((x) => x.id === id);
+    await this.log("docker", id === "build-cache" ? "Docker build cache" : "Docker images", d?.reclaimableBytes ?? 0);
   }
 
   findDuplicates(roots: string[], ignore: string[] = [], onProgress: (files: number) => void = () => {}): Promise<DuplicateReport> {
     return findDuplicates(this.sys, roots, { ...defaultDuplicateOptions, ignore }, onProgress);
   }
 
-  removeDuplicate(keep: string, copy: string, permanent: boolean): Promise<void> {
-    return removeDuplicate(this.sys, keep, copy, permanent);
+  async removeDuplicate(keep: string, copy: string, permanent: boolean): Promise<void> {
+    const [size] = await this.sys.dirSize([copy]);
+    await removeDuplicate(this.sys, keep, copy, permanent);
+    await this.log("duplicate", path.name(copy), size ?? 0);
   }
 
-  removeToolchain(id: string, permanent: boolean): Promise<void> {
-    return removeToolchain(this.sys, id, permanent, this.nodeVersionFiles, this.venvHomes);
+  async removeToolchain(id: string, permanent: boolean): Promise<void> {
+    await removeToolchain(this.sys, id, permanent, this.nodeVersionFiles, this.venvHomes);
+    const t = this.lastPantry.tools.find((x) => x.id === id);
+    await this.log("toolchain", t ? `${t.label} (${t.manager})` : id, t?.sizeBytes ?? 0);
   }
 }
 

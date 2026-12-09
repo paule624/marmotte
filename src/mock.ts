@@ -1,3 +1,4 @@
+import type { HistorySummary } from "./core/history";
 import type { DuplicateReport, Finding, Overview, Project } from "./api";
 
 /** Fake data used when the UI runs outside Tauri, so the front can be worked on in a browser. */
@@ -137,4 +138,33 @@ export function mockDuplicates(roots: string[]): DuplicateReport {
     group(24_000_000, ["Pictures/2023/IMG_2210.HEIC", "Downloads/IMG_2210.HEIC"]),
   ];
   return { roots, groups, wastedBytes: groups.reduce((s, g) => s + g.wastedBytes, 0), filesSeen: 9800 };
+}
+
+export function mockHistory(): HistorySummary {
+  const now = Math.floor(Date.now() / 1000);
+  const day = 86_400;
+  const gb = 1024 ** 3;
+  const events: HistorySummary["events"] = [
+    { at: now - 2 * day, kind: "sleep", name: "old-monorepo", bytes: 1.0 * gb, auto: true },
+    { at: now - 5 * day, kind: "toolchain", name: "Python 3.9.18 (pyenv)", bytes: 0.2 * gb },
+    { at: now - 9 * day, kind: "wake", name: "bad-pitch", bytes: 1.2 * gb },
+    { at: now - 20 * day, kind: "cache", name: "Xcode DerivedData", bytes: 14.3 * gb },
+    { at: now - 24 * day, kind: "docker", name: "Docker build cache", bytes: 6.1 * gb },
+    { at: now - 33 * day, kind: "sleep", name: "bad-pitch", bytes: 1.2 * gb },
+    { at: now - 47 * day, kind: "duplicate", name: "rush-v3.mov", bytes: 2.4 * gb },
+    { at: now - 70 * day, kind: "sleep", name: "seira", bytes: 0.7 * gb },
+    { at: now - 75 * day, kind: "cache", name: "pnpm store", bytes: 9.8 * gb },
+  ];
+  const freed = events.filter((e) => e.kind !== "wake").reduce((s, e) => s + e.bytes, 0);
+  const months = new Map<string, number>();
+  for (const e of events) if (e.kind !== "wake") {
+    const m = new Date(e.at * 1000).toISOString().slice(0, 7);
+    months.set(m, (months.get(m) ?? 0) + e.bytes);
+  }
+  return {
+    freedBytes: freed,
+    netBytes: freed - 1.2 * gb,
+    months: [...months].sort(([a], [b]) => a.localeCompare(b)).map(([month, freedBytes]) => ({ month, freedBytes })),
+    events,
+  };
 }
