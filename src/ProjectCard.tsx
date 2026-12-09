@@ -17,11 +17,14 @@ interface Props {
   /** Announced for automatic sleep: it goes to sleep within a day unless kept awake. */
   sleepsSoon: boolean;
   onToggleKeepAwake: (root: string) => void;
+  /** Ticked, to be put to sleep with the other ticked projects. */
+  selected: boolean;
+  onSelect: (root: string) => void;
   onSleep: (p: Project) => void;
   onCancel: (root: string) => void;
 }
 
-export function ProjectCard({ p, roots, ready, busy, queued, keptAwake, sleepsSoon, onToggleKeepAwake, onSleep, onCancel }: Props) {
+export function ProjectCard({ p, roots, ready, busy, queued, keptAwake, sleepsSoon, selected, onSelect, onToggleKeepAwake, onSleep, onCancel }: Props) {
   const days = daysAgo(p.lastActivity) ?? 0;
   const rel = shortPath(p.root, roots);
   // A part found once can be shown in the Finder; one found several times shows the project.
@@ -33,8 +36,12 @@ export function ProjectCard({ p, roots, ready, busy, queued, keptAwake, sleepsSo
   ]);
   const wake = groupBy(p.wake.map((c) => ({ key: c.run, bytes: 0 })));
   return (
-    <article className={`card ${ready ? "ready" : ""} ${busy ? "leaving" : ""} ${queued ? "queued" : ""}`}>
+    <article className={`card ${ready ? "ready" : ""} ${busy ? "leaving" : ""} ${queued ? "queued" : ""} ${selected ? "selected" : ""}`}>
       <header>
+        {!busy && !queued && (
+          <input type="checkbox" className="select" checked={selected} onChange={() => onSelect(p.root)}
+            aria-label={t().selectProject(p.name)} title={t().selectProject(p.name)} />
+        )}
         <Marmot mood={ready ? "drowsy" : "awake"} size={48} />
         <div className="card-title">
           <h3 title={p.root}><Reveal path={p.root}>{p.name}</Reveal></h3>

@@ -57,6 +57,9 @@ main { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: 24px 28
 .card.asleep { background: #fbfbfa; }
 .card.waking { opacity: 0.7; }
 .card header { display: flex; align-items: center; gap: 10px; }
+.card .select { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--accent); cursor: pointer; }
+.card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.selection-actions { display: flex; align-items: center; gap: 12px; }
 .card-title { min-width: 0; }
 .card h3 { margin: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .weight { font-size: 24px; font-weight: 720; letter-spacing: -0.02em; }
