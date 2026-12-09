@@ -32,7 +32,18 @@ export interface SleepRecord {
   wake: WakeCommand[];
   /** What went to sleep. Empty in records written before v0.2. */
   items: SleptItem[];
+  /** Where each removed folder went in the Trash, to undo the sleep. Empty before v0.4. */
+  trashed: TrashedFolder[];
 }
+
+export interface TrashedFolder {
+  path: string;
+  /** What `Sys.restore` needs to put it back. */
+  ticket: string;
+}
+
+/** True when every folder of this sleep is in the Trash and Marmotte knows where. */
+export const canUndo = (r: SleepRecord) => r.removed.length > 0 && r.removed.every((p) => r.trashed.some((t) => t.path === p));
 
 const sameCmd = (a: WakeCommand, b: WakeCommand) => a.cwd === b.cwd && a.run === b.run;
 
@@ -61,6 +72,7 @@ export class Burrow {
         removed: r.removed ?? [],
         wake: r.wake ?? [],
         items: (r.items ?? []).map((i) => ({ ...i, sizeBytes: Number(i.sizeBytes) })),
+        trashed: (r.trashed ?? []).map((t) => ({ path: String(t.path), ticket: String(t.ticket) })),
       }));
     } catch {
       // An unreadable file is treated as empty, as before.
@@ -121,6 +133,7 @@ export async function sleep(
   let plan = await wakePlan(sys, project, rules);
   const outcomes = await clean(sys, project.findings.map((f) => f.path), permanent, rules);
   const removed = outcomes.filter((o) => o.ok).map((o) => o.path);
+  const trashed = outcomes.flatMap((o) => (o.ok && o.trashed ? [{ path: o.path, ticket: o.trashed }] : []));
   const errors = outcomes.flatMap((o) => (o.error ? [o.error] : []));
 
   const items: SleptItem[] = project.findings
@@ -147,12 +160,45 @@ export async function sleep(
     ecosystems: project.ecosystems,
     sleptAt: now(),
     freedBytes: (previous?.freedBytes ?? 0) + items.reduce((s, i) => s + i.sizeBytes, 0),
-    removed,
+    removed: [...(previous?.removed ?? []), ...removed],
     wake,
     items: [...(previous?.items ?? []), ...items],
+    trashed: [...(previous?.trashed ?? []), ...trashed],
   };
   burrow.forget(project.root);
   burrow.records.push(record);
+  await burrow.save();
+  return record;
+}
+
+/**
+ * Undo a sleep: put every folder back from the Trash, nothing to download or rebuild. Docker
+ * images can't come back this way; `docker compose build` brings them back when needed.
+ * The project leaves the Burrow only if every folder came back.
+ */
+export async function undoSleep(sys: Sys, burrow: Burrow, project: string): Promise<SleepRecord> {
+  const record = burrow.get(project);
+  if (!record) throw new Error("this project is not asleep");
+  if (!canUndo(record)) throw new Error("this sleep can't be undone: wake the project up instead");
+  const errors: string[] = [];
+  const left: TrashedFolder[] = [];
+  for (const t of record.trashed) {
+    try {
+      await sys.restore(t.ticket, t.path);
+    } catch (e) {
+      errors.push(`${path.relative(project, t.path)}: ${e instanceof Error ? e.message : e}`);
+      left.push(t);
+    }
+  }
+  if (left.length) {
+    // Keep what is still in the Trash, so a second try (or a wake-up) still works.
+    const back = record.trashed.filter((t) => !left.includes(t)).map((t) => t.path);
+    record.removed = record.removed.filter((p) => !back.includes(p));
+    record.trashed = left;
+    await burrow.save();
+    throw new Error(errors.join("\n"));
+  }
+  burrow.forget(project);
   await burrow.save();
   return record;
 }

@@ -15,7 +15,8 @@ export async function tauriSys(): Promise<Sys> {
     writeText: (path, text) => invoke("sys_write_text", { path, text }),
     rename: (from, to) => invoke("sys_rename", { from, to }),
     dirSize: (dirs) => (dirs.length ? invoke<number[]>("sys_dir_size", { dirs }) : Promise.resolve([])),
-    remove: (path, permanent) => invoke("sys_remove", { path, permanent }),
+    remove: (path, permanent) => invoke<string | null>("sys_remove", { path, permanent }),
+    restore: (ticket, to) => invoke("sys_restore", { ticket, to }),
     run: (cmd, cwd, onLine) => {
       const onLineChannel = new Channel<string>();
       if (onLine) onLineChannel.onmessage = onLine;

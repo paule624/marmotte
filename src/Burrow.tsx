@@ -1,4 +1,4 @@
-import type { SleepRecord } from "./api";
+import { canUndo, type SleepRecord } from "./api";
 import { bytes, date, groupBy } from "./format";
 import { t } from "./i18n";
 import { Marmot } from "./Marmot";
@@ -10,10 +10,11 @@ interface Props {
   queued: Set<string>;
   onWake: (r: SleepRecord) => void;
   onCancel: (root: string) => void;
+  onUndo: (r: SleepRecord) => void;
 }
 
 /** Sleeping projects, each with what went to sleep and how it wakes up. */
-export function Burrow({ sleeping, waking, queued, onWake, onCancel }: Props) {
+export function Burrow({ sleeping, waking, queued, onWake, onCancel, onUndo }: Props) {
   if (!sleeping.length) {
     return (
       <div className="empty-state">
@@ -61,7 +62,12 @@ export function Burrow({ sleeping, waking, queued, onWake, onCancel }: Props) {
               ) : queued.has(r.project) ? (
                 <button className="secondary" title={t().cancel} onClick={() => onCancel(r.project)}>{t().queued}</button>
               ) : (
-                <button className="secondary" onClick={() => onWake(r)}>{t().wakeUp}</button>
+                <div className="wake-actions">
+                  {canUndo(r) && (
+                    <button className="link small" title={t().undoSleepHint} onClick={() => onUndo(r)}>{t().undoSleep}</button>
+                  )}
+                  <button className="secondary" onClick={() => onWake(r)}>{t().wakeUp}</button>
+                </div>
               )}
             </footer>
           </article>

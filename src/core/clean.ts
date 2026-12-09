@@ -6,6 +6,8 @@ export interface CleanOutcome {
   path: string;
   ok: boolean;
   error: string | null;
+  /** Where it went in the Trash, to put it back (see `Sys.restore`). */
+  trashed?: string | null;
 }
 
 /**
@@ -23,8 +25,8 @@ export async function clean(
   for (const p of paths) {
     try {
       await check(sys, rules, p);
-      await sys.remove(p, permanent || sys.os === "android");
-      out.push({ path: p, ok: true, error: null });
+      const trashed = await sys.remove(p, permanent || sys.os === "android");
+      out.push({ path: p, ok: true, error: null, trashed });
     } catch (e) {
       out.push({ path: p, ok: false, error: String(e instanceof Error ? e.message : e) });
     }
