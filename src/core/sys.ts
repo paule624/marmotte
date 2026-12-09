@@ -54,6 +54,8 @@ export interface Sys {
   remove(path: string, permanent: boolean, label?: string): Promise<string | null>;
   /** Put back from the Trash what `remove` moved there, at `to`. Throws if `to` exists. */
   restore(ticket: string, to: string): Promise<void>;
+  /** Delete for good, from the Trash, what `remove` moved there. Already gone is fine. */
+  purge(ticket: string): Promise<void>;
   /**
    * Run `cmd` in a login shell (so a GUI app gets the same PATH as a terminal: nvm, Homebrew,
    * Docker Desktop…), in `cwd`. `onLine` gets each output line as it comes.

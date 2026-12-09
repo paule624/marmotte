@@ -1,4 +1,4 @@
-import { canUndo, type SleepRecord } from "./api";
+import { canUndo, undoUntil, type SleepRecord } from "./api";
 import { bytes, date, groupBy } from "./format";
 import { t } from "./i18n";
 import { Marmot } from "./Marmot";
@@ -11,10 +11,12 @@ interface Props {
   onWake: (r: SleepRecord) => void;
   onCancel: (root: string) => void;
   onUndo: (r: SleepRecord) => void;
+  /** Marmotte empties its Trash after this many days (0: never). */
+  trashDays: number;
 }
 
 /** Sleeping projects, each with what went to sleep and how it wakes up. */
-export function Burrow({ sleeping, waking, queued, onWake, onCancel, onUndo }: Props) {
+export function Burrow({ sleeping, waking, queued, onWake, onCancel, onUndo, trashDays }: Props) {
   if (!sleeping.length) {
     return (
       <div className="empty-state">
@@ -35,6 +37,9 @@ export function Burrow({ sleeping, waking, queued, onWake, onCancel, onUndo }: P
               <div className="card-title">
                 <h3 title={r.project}><Reveal path={r.project}>{r.name}</Reveal></h3>
                 <div className="muted small">{t().asleepSince(date(r.sleptAt))}</div>
+                {canUndo(r) && undoUntil(r, trashDays) && (
+                  <div className="muted small">{t().undoUntil(date(undoUntil(r, trashDays)!))}</div>
+                )}
               </div>
               <RevealIcon path={r.project} />
             </header>

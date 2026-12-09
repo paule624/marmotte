@@ -13,7 +13,7 @@ export type { Overview, SleepPlan } from "./core/engine";
 export type { Safety } from "./core/rules";
 export type { Finding } from "./core/scan";
 export type { SleepRecord, SleptItem, WakeCommand } from "./core/sleep";
-export { canUndo } from "./core/sleep";
+export { canUndo, undoUntil } from "./core/sleep";
 export type { ToolchainItem } from "./core/toolchains";
 export type { DuplicateGroup, DuplicateReport } from "./core/duplicates";
 export type { HistoryEvent, HistorySummary } from "./core/history";
@@ -98,6 +98,16 @@ export async function undoSleep(root: string): Promise<void> {
     return;
   }
   return (await getEngine()).undoSleep(root);
+}
+
+export async function purgeTrash(days: number): Promise<number> {
+  if (!inTauri) return 0;
+  return (await getEngine()).purgeTrash(days);
+}
+
+/** The sleeping projects as the Burrow has them now. */
+export async function sleepingNow(): Promise<SleepRecord[]> {
+  return (await (await getEngine()).burrow()).records;
 }
 
 export async function cleanCaches(paths: string[], permanent: boolean): Promise<CleanOutcome[]> {

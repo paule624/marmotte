@@ -247,6 +247,12 @@ async fn sys_remove(
     .await
 }
 
+/// Delete for good, from the Trash, a folder `sys_remove` moved there.
+#[tauri::command]
+async fn sys_purge(ticket: String) -> Result<(), String> {
+    blocking(move || trashcan::purge(&ticket)).await
+}
+
 /// Put back a folder `sys_remove` moved to the Trash.
 #[tauri::command]
 async fn sys_restore(ticket: String, to: PathBuf) -> Result<(), String> {
@@ -347,6 +353,7 @@ pub fn run() {
             sys_hash,
             sys_remove,
             sys_restore,
+            sys_purge,
             sys_run,
             set_tray_menu
         ])

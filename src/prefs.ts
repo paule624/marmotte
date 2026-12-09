@@ -14,10 +14,12 @@ export interface Prefs {
   /** Projects the user wants kept awake: never "ready", never put to sleep by "Sleep all". */
   keepAwake: string[];
   autoSleep: AutoSleep;
+  /** Marmotte empties what it put in the Trash after this many days; 0: never. */
+  trashDays: number;
 }
 
 const KEY = "marmotte.prefs";
-const defaults: Prefs = { roots: [], ignore: [], scanned: false, threshold: 90, sortBy: "size", permanent: false, keepAwake: [], autoSleep: { on: false, days: 180 } };
+const defaults: Prefs = { roots: [], ignore: [], scanned: false, threshold: 90, sortBy: "size", permanent: false, keepAwake: [], autoSleep: { on: false, days: 180 }, trashDays: 30 };
 
 export function loadPrefs(): Prefs {
   try {
