@@ -1,7 +1,7 @@
-import { useEffect } from "react";
 import type { SleepPlan } from "./api";
 import { bytes, groupBy } from "./format";
 import { t } from "./i18n";
+import { useScrollLock } from "./useScrollLock";
 
 /** Above this, the confirmation says so loudly: worth a second look. */
 const BIG = 5 * 1024 ** 3;
@@ -19,15 +19,7 @@ interface Props {
 export function SleepConfirm({ plans, error, permanent, onConfirm, onCancel }: Props) {
   const total = plans?.reduce((s, p) => s + p.totalBytes, 0) ?? 0;
   const refused = plans?.flatMap((p) => p.folders.filter((f) => !f.ok)) ?? [];
-  // The page behind stays put while the modal is open: only the list scrolls.
-  useEffect(() => {
-    const root = document.documentElement;
-    const before = root.style.overflow;
-    root.style.overflow = "hidden";
-    return () => {
-      root.style.overflow = before;
-    };
-  }, []);
+  useScrollLock();
   return (
     <div className="modal-backdrop" onClick={onCancel}>
       <div className="modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
