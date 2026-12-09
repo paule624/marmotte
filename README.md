@@ -15,7 +15,13 @@ Open source, macOS and Linux (Android experimental), extended through TOML recip
 
 ## Download
 
-Get the latest version from [Releases](https://github.com/paule624/marmotte/releases/latest):
+With [Homebrew](https://brew.sh) on macOS:
+
+```sh
+brew install --cask paule624/tap/marmotte
+```
+
+Or get the latest version from [Releases](https://github.com/paule624/marmotte/releases/latest):
 
 | System | File |
 |---|---|
