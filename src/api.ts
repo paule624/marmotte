@@ -3,7 +3,8 @@ import type { CleanOutcome } from "./core/clean";
 import { Engine, type Overview, type ProjectView, type SleepPlan } from "./core/engine";
 import type { SleepRecord } from "./core/sleep";
 import type { DuplicateReport } from "./core/duplicates";
-import { mockDuplicates, mockOverview } from "./mock";
+import type { HistorySummary } from "./core/history";
+import { mockDuplicates, mockHistory, mockOverview } from "./mock";
 import { tauriSys } from "./tauri-sys";
 
 export type { CleanOutcome } from "./core/clean";
@@ -14,6 +15,7 @@ export type { Finding } from "./core/scan";
 export type { SleepRecord, SleptItem, WakeCommand } from "./core/sleep";
 export type { ToolchainItem } from "./core/toolchains";
 export type { DuplicateGroup, DuplicateReport } from "./core/duplicates";
+export type { HistoryEvent, HistorySummary } from "./core/history";
 /** A project as the UI shows it: with its wake commands. */
 export type Project = ProjectView;
 
@@ -57,7 +59,7 @@ export async function planSleep(p: Project): Promise<SleepPlan> {
   return (await getEngine()).planSleep(p.root);
 }
 
-export async function sleepProject(p: Project, permanent: boolean): Promise<SleepRecord> {
+export async function sleepProject(p: Project, permanent: boolean, auto = false): Promise<SleepRecord> {
   if (!inTauri) {
     await wait(400);
     return {
@@ -74,7 +76,7 @@ export async function sleepProject(p: Project, permanent: boolean): Promise<Slee
       ],
     };
   }
-  return (await getEngine()).sleepProject(p.root, permanent);
+  return (await getEngine()).sleepProject(p.root, permanent, auto);
 }
 
 export async function wakeProject(root: string, onLine: (line: string) => void): Promise<void> {
@@ -139,4 +141,10 @@ export async function reveal(path: string) {
   } catch (e) {
     console.error("reveal", path, e);
   }
+}
+
+/** What Marmotte has freed so far, and its journal. */
+export async function history(): Promise<HistorySummary> {
+  if (!inTauri) return mockHistory();
+  return (await getEngine()).historySummary();
 }
