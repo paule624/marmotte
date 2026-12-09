@@ -147,7 +147,7 @@ export async function wakePlan(sys: Sys, project: Project, rules: Rules = builti
     for (const step of rule.wake) {
       const cwd = step.if ? await findUp(sys, f.project, project.root, step.if) : f.project;
       if (cwd === null) continue;
-      const cmd = { cwd, run: step.run };
+      const cmd = { cwd, run: sys.os === "windows" && step.windows ? step.windows : step.run };
       if (!plan.some((c) => sameCmd(c, cmd))) plan.push(cmd);
       break;
     }

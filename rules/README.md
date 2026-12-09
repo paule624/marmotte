@@ -23,6 +23,8 @@ wake = [                       # how to wake it: the first step whose `if` file 
 ]                              # wake = []: rebuilds itself on the next build
 ```
 
+Commands run in a login shell on macOS and Linux, and in PowerShell on Windows. When a command only works in a Unix shell (`&&`, `.venv/bin/…`), give the PowerShell version too: `{ run = "…", windows = "…" }`.
+
 ## Shared cache (`[[cache]]`)
 
 A folder at a known location, per OS. It goes to the Pantry.

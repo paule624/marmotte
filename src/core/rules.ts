@@ -13,6 +13,8 @@ export interface WakeStep {
    */
   if?: string;
   run: string;
+  /** The same in PowerShell, when `run` only works in a Unix shell (`&&`, `bin/`). */
+  windows?: string;
 }
 
 export interface ProjectRule {
@@ -64,6 +66,7 @@ export function parseRules(sources: string[]): Rules {
         wake: ((r.wake as Raw[] | undefined) ?? []).map((w) => ({
           ...(w.if ? { if: String(w.if) } : {}),
           run: String(w.run),
+          ...(w.windows ? { windows: String(w.windows) } : {}),
         })),
       });
     }

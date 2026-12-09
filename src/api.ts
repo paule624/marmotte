@@ -2,6 +2,7 @@
 import type { CleanOutcome } from "./core/clean";
 import { Engine, type Overview, type ProjectView, type SleepPlan } from "./core/engine";
 import type { SleepRecord } from "./core/sleep";
+import { toPosix } from "./core/sys";
 import type { DuplicateReport } from "./core/duplicates";
 import type { HistorySummary } from "./core/history";
 import { mockDuplicates, mockHistory, mockOverview } from "./mock";
@@ -36,7 +37,7 @@ export async function pickFolder(): Promise<string | null> {
   if (!inTauri) return null;
   const { open } = await import("@tauri-apps/plugin-dialog");
   const picked = await open({ directory: true, multiple: false });
-  return typeof picked === "string" ? picked : null;
+  return typeof picked === "string" ? toPosix(picked) : null;
 }
 
 export async function scan(roots: string[], ignore: string[], onProgress: (dirs: number) => void): Promise<Overview> {
