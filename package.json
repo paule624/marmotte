@@ -6,9 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "test": "tsc -p tsconfig.test.json && vitest run",
+    "test": "tsc -p tsconfig.test.json && tsc -p cli && vitest run",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "build:cli": "tsc -p cli && vite build -c cli/vite.config.ts"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

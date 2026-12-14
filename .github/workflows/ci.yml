@@ -42,6 +42,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      - run: pnpm build:cli && node cli/dist/bin.js --version && node cli/dist/bin.js ai --json > /dev/null
 
   app:
     needs: changes

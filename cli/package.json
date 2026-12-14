@@ -1,0 +1,15 @@
+{
+  "name": "marmotte-cli",
+  "version": "0.7.0",
+  "description": "Put the dev projects you are not working on to sleep, wake them up later. And see what Claude Code and other AI tools take on disk.",
+  "type": "module",
+  "bin": { "marmotte-cli": "dist/bin.js" },
+  "exports": { ".": "./dist/index.js" },
+  "files": ["dist", "SKILL.md"],
+  "engines": { "node": ">=20" },
+  "keywords": ["disk", "cleanup", "node_modules", "claude-code", "developer-tools", "cli"],
+  "repository": { "type": "git", "url": "git+https://github.com/paule624/marmotte.git", "directory": "cli" },
+  "homepage": "https://github.com/paule624/marmotte#command-line",
+  "author": "Paul-Emile Robert",
+  "license": "MIT"
+}
