@@ -36,6 +36,7 @@ Cleaners (`npkill`, `kondo`, DaisyDisk, CleanMyMac) answer "what takes up space?
 - **Game engines and mobile too**: Unity (`Library`, `Temp`), Unreal (`Intermediate`, `DerivedDataCache`), Godot, Xcode and SwiftPM builds, Carthage, Android NDK (`.cxx`), Visual Studio's `.vs`.
 - **Not only code**: recipes for Final Cut Pro (render files, proxies), Premiere Pro (previews, media cache), Lightroom (previews) and DaVinci Resolve (render cache).
 - **Duplicates**: files stored twice or more, identical byte for byte (size, then a BLAKE3 hash). The oldest copy is kept, the others can go to the Trash.
+- **How much does Claude Code take on your disk?** The **AI** tab adds up what AI assistants, coding agents and local models keep: Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI / Antigravity, Ollama, LM Studio, Hugging Face. It frees the old Claude Code versions its installer leaves behind (the one you run and the newest stay), Claude Desktop's caches, and, with a warning, its virtual machine and local models. Conversations are only shown: they are your history, and Claude Code keeps its memory next to them.
 - **The Pantry** holds what belongs to no project: global caches, Docker build cache, Node, Python (pyenv, uv) and Rust (rustup) versions no project or virtualenv uses, iOS simulators whose runtime is gone, simulator runtimes older than the newest of their platform, Android emulator images no emulator uses.
 - **Waking up**, which no other tool does: Marmotte picks the right command from the lockfiles (`pnpm-lock.yaml` → `pnpm install`, `uv.lock` → `uv sync`…) and runs it in your login shell, with your PATH.
 
@@ -47,8 +48,8 @@ Cleaners (`npkill`, `kondo`, DaisyDisk, CleanMyMac) answer "what takes up space?
 | **Awake**: idle projects, what each frees, how it wakes up | **Before a sleep**: every folder that goes, and the wake-up command |
 | ![Asleep: a project put to sleep, restorable from the Trash or woken up](docs/screenshots/asleep.png) | ![Pantry: global caches, Docker, simulators and unused tool versions](docs/screenshots/pantry.png) |
 | **Asleep**: restore from the Trash in a second, or wake up | **Pantry**: caches, Docker, simulators, old Node and Python versions |
-
-![Report: space freed month by month, and a journal of every action](docs/screenshots/report.png)
+| ![AI: what Claude Code, Claude Desktop, Ollama and other AI tools take, and what can go](docs/screenshots/ai.png) | ![Report: space freed month by month, and a journal of every action](docs/screenshots/report.png) |
+| **AI**: what AI tools take, old Claude Code versions, caches and models | **Report**: space freed month by month, and every action |
 
 Demo data. Screens taken from `pnpm dev`, which runs the interface in a browser on made-up projects.
 

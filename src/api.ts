@@ -10,7 +10,8 @@ import { tauriSys } from "./tauri-sys";
 
 export type { CleanOutcome } from "./core/clean";
 export type { DockerFootprint, DockerPantryItem } from "./core/docker";
-export type { Overview, SleepPlan } from "./core/engine";
+export type { AiOverview, Overview, SleepPlan } from "./core/engine";
+export type { AiConversations, AiTool, AiVersion } from "./core/ai";
 export type { Safety } from "./core/rules";
 export type { Finding } from "./core/scan";
 export type { SleepRecord, SleptItem, WakeCommand } from "./core/sleep";
@@ -124,6 +125,12 @@ export async function emptyDocker(id: string): Promise<void> {
 export async function removeToolchain(id: string, permanent: boolean): Promise<void> {
   if (!inTauri) return void (await wait(400));
   return (await getEngine()).removeToolchain(id, permanent);
+}
+
+/** Move an old Claude Code version to the Trash (or delete it). The engine checks it again first. */
+export async function removeAiVersion(id: string, permanent: boolean): Promise<void> {
+  if (!inTauri) return void (await wait(400));
+  return (await getEngine()).removeAiVersion(id, permanent);
 }
 
 export async function findDuplicates(roots: string[], ignore: string[], onProgress: (files: number) => void): Promise<DuplicateReport> {

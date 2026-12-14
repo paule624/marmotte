@@ -14,6 +14,7 @@ import { ago, bytes, daysAgo, msg, num } from "./format";
 import { lang, t } from "./i18n";
 import { Marmot } from "./Marmot";
 import { Pantry } from "./Pantry";
+import { Ai } from "./Ai";
 import { checkUpdate, launchAtLogin, newlyReady, notify, onTrayAction, setLaunchAtLogin, setTrayMenu, type TrayEntry, type Update } from "./desktop";
 import { loadPrefs, matches, savePrefs } from "./prefs";
 import { ProjectCard } from "./ProjectCard";
@@ -22,7 +23,7 @@ import "./App.css";
 const thresholds = [30, 90, 180];
 /** While the app sits in the menu bar, it looks again this often. */
 const RESCAN_EVERY_MS = 6 * 60 * 60 * 1000;
-type Tab = "awake" | "asleep" | "pantry" | "dups" | "history";
+type Tab = "awake" | "asleep" | "ai" | "pantry" | "dups" | "history";
 type Log = { root: string; name: string; lines: string[]; error?: string; done?: boolean; record?: SleepRecord };
 
 /** A just-woken project, enough to put it back to sleep: the engine scans its folder again anyway. */
@@ -465,6 +466,7 @@ export default function App() {
   const tabs: { id: Tab; label: string; badge: string }[] = [
     { id: "awake", label: t().tabAwake, badge: `${projects.length}` },
     { id: "asleep", label: t().tabAsleep, badge: sleeping.length ? `${sleeping.length} · ${bytes(freedBytes)}` : "0" },
+    { id: "ai", label: t().tabAi, badge: data?.ai.totalBytes ? bytes(data.ai.totalBytes) : "" },
     { id: "pantry", label: t().tabPantry, badge: bytes(pantryBytes) },
     { id: "dups", label: t().tabDups, badge: dups ? bytes(dups.wastedBytes) : "" },
     { id: "history", label: t().tabHistory, badge: hist?.freedBytes ? bytes(hist.freedBytes) : "" },
@@ -587,6 +589,8 @@ export default function App() {
           </>
         ) : tab === "history" ? (
           <History h={hist} />
+        ) : tab === "ai" ? (
+          <Ai ai={data.ai} permanent={permanent} onChange={(ai) => setData((d) => d && { ...d, ai })} onError={setError} onFreed={refreshHistory} />
         ) : tab === "dups" ? (
           <Duplicates roots={roots} report={dups} searching={dupSearch} removing={removing}
             onSearch={searchDups} onRemove={trashCopies} />

@@ -1,6 +1,6 @@
 import {
   builtinRules, cachesForOs, dirMatcher, matchProjectDir, needsInnerLook,
-  type ProjectRule, type Rules, type Safety,
+  type ProjectRule, type Rules, type Safety, type Section,
 } from "./rules";
 import { skipWhileWalking } from "./protected";
 import { path, type Sys } from "./sys";
@@ -13,6 +13,8 @@ export interface Finding {
   ruleName: string;
   ecosystem: string;
   safety: Safety;
+  /** Shared caches only: shown in the Pantry or in the AI tab. */
+  section?: Section;
   /** What brings it back, in words: a command, or "Rebuilds on the next build". */
   hint: string;
   /** The folder that holds it (for caches, the cache folder itself). */
@@ -151,6 +153,7 @@ export async function scanCaches(sys: Sys, rules: Rules = builtinRules()): Promi
     ruleName: rule.name,
     ecosystem: rule.ecosystem,
     safety: rule.safety,
+    section: rule.section,
     hint: rule.regenerate,
     project: p,
     sizeBytes: sizes[i],
