@@ -2,11 +2,14 @@
 
 All notable changes to Marmotte. Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 0.7.0 · 2026-12-14
 
 ### Added
 - **Put several projects to sleep at once**: tick their cards, then "Put the N chosen to sleep", idle or not. One preview lists them all.
 - **AI tab**: how much Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI / Antigravity, Ollama, LM Studio and Hugging Face take on disk, tool by tool. It removes the old Claude Code versions the installer leaves behind (the one in use and the newest stay, checked again before removal), and Claude Desktop's caches; its virtual machine, local models and Antigravity's browser recordings are offered with a warning. Conversations are shown, never removed. Recipes in `rules/ai.toml`, with a new `section = "ai"` field.
+
+### Changed
+- **Settings live in a window**, opened from the gear next to Rescan: deleting for good, emptying the Trash, putting projects to sleep on their own and opening at login. The footer keeps the scan count, and says so when deleting for good is on.
 
 ## 0.6.0 — 2026-12-09
 
