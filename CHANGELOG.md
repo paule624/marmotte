@@ -6,6 +6,7 @@ All notable changes to Marmotte. Versions follow [semantic versioning](https://s
 
 ### Added
 - **Command line**: `npx marmotte-cli`, the same engine in a terminal (Node 20+). `ai` and `ai prune` for AI tools, `scan`, `pantry`, `asleep`, `sleep`, `wake`, `undo` and `clean`; a preview and a question before anything goes, `--yes` and `--json` for scripts and agents. It shares the app's list of projects asleep, and its Trash tickets, so either can undo the other's sleep. Coding agents use it without an MCP server: `--json` in their shell, or a script against the library; `cli/SKILL.md` tells them how.
+- Publishing a release also publishes `marmotte-cli` to npm, from GitHub Actions and without a token (npm trusted publishing, with provenance).
 
 ## 0.7.0 · 2026-12-14
 
