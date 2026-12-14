@@ -164,3 +164,13 @@ main { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: 24px 28
 .journal-icon { text-align: center; }
 
 .wake-actions { display: flex; align-items: center; gap: 12px; }
+
+.icon-btn { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 10px; background: var(--card); border: 1px solid var(--line); color: var(--muted); }
+.icon-btn:hover { color: var(--accent); }
+.settings section { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+.settings section:first-of-type { border-top: 0; padding-top: 0; }
+.setting { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.setting select { margin-left: auto; }
+.settings footer { display: flex; justify-content: flex-end; margin-top: 8px; }
+.bottom .link { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-decoration: underline; }
+.bottom .warn { color: #a5481f; }
