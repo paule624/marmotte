@@ -9,9 +9,11 @@
 
 You have 40 projects in `~/dev` and you work on 4. The other 36 still hold their `node_modules`, `target`, `.venv`, `Pods` and `build` folders: tens of gigabytes. Marmotte finds them, checks when you last touched each one (last commit or checkout), and offers to **put them to sleep**: their regenerable folders go to the Trash, and Marmotte remembers the command that brings them back (`pnpm install`, `uv sync`, `pod install`…). The day you return to a project, **Wake up** runs those commands for you.
 
+**And your AI tools?** The AI tab shows how much Claude Code, Claude Desktop, Cursor, Ollama and the others keep on your disk (22 GB on the author's Mac), and frees what comes back on its own: old Claude Code versions, caches. Your conversations are never touched.
+
 Open source, macOS, Windows and Linux (Android experimental), extended through TOML recipes.
 
-![Marmotte: find idle projects, put them to sleep, see what you freed](docs/demo.gif)
+![Marmotte: find idle projects, put them to sleep, see what AI tools take, see what you freed](docs/demo.gif)
 
 ## Download
 
