@@ -45,13 +45,13 @@ export function mockOverview(roots: string[], ignore: string[] = []): Overview {
     ["packages/ui/node_modules", "node_modules", "JavaScript", 90],
   ]);
   monorepo.wake = ["", "/packages/api", "/packages/web", "/packages/ui"].map((d) => ({ cwd: monorepo.root + d, run: "npm install" }));
-  const chess = project("supa-chess", 182, "pnpm install", [["node_modules", "node_modules", "JavaScript", 640], [".turbo", "Turborepo (.turbo)", "JavaScript", 90]]);
+  const chess = project("chess-club", 182, "pnpm install", [["node_modules", "node_modules", "JavaScript", 640], [".turbo", "Turborepo (.turbo)", "JavaScript", 90]]);
   chess.docker = {
-    composeProject: "supa-chess",
+    composeProject: "chess-club",
     dir: chess.root,
     images: [
-      { id: "a1", name: "supa-chess-server:local", sizeBytes: 331 * mb },
-      { id: "a2", name: "supa-chess-web:local", sizeBytes: 90 * mb },
+      { id: "a1", name: "chess-club-server:local", sizeBytes: 331 * mb },
+      { id: "a2", name: "chess-club-web:local", sizeBytes: 90 * mb },
     ],
     totalBytes: 421 * mb,
   };
@@ -61,12 +61,12 @@ export function mockOverview(roots: string[], ignore: string[] = []): Overview {
   const awake = [
     chess,
     monorepo,
-    project("seira", 410, "composer install", [["node_modules", "node_modules", "JavaScript", 520], ["vendor", "Composer (vendor)", "PHP", 140]]),
-    project("ml-tp", 215, "uv sync", [[".venv", "Python virtualenv", "Python", 2900]]),
-    project("leboncoin-guessr", 96, "npm install", [["node_modules", "node_modules", "JavaScript", 450], [".next", "Next.js (.next)", "JavaScript", 210]]),
-    project("cecapp", 41, "pnpm install", [["node_modules", "node_modules", "JavaScript", 1630], ["apps/expo/android/build", "Gradle (build)", "JVM / Android", 2100]]),
-    project("ohletter", 12, "pnpm install", [["node_modules", "node_modules", "JavaScript", 980], [".next", "Next.js (.next)", "JavaScript", 380]]),
-    project("calendrier-liturgique", 6, "pnpm install", [["node_modules", "node_modules", "JavaScript", 1180], ["ios/Pods", "CocoaPods (Pods)", "Apple", 760]]),
+    project("recipe-box", 410, "composer install", [["node_modules", "node_modules", "JavaScript", 520], ["vendor", "Composer (vendor)", "PHP", 140]]),
+    project("ml-homework", 215, "uv sync", [[".venv", "Python virtualenv", "Python", 2900]]),
+    project("price-guesser", 96, "npm install", [["node_modules", "node_modules", "JavaScript", 450], [".next", "Next.js (.next)", "JavaScript", 210]]),
+    project("bakery-app", 41, "pnpm install", [["node_modules", "node_modules", "JavaScript", 1630], ["apps/expo/android/build", "Gradle (build)", "JVM / Android", 2100]]),
+    project("newsletter-kit", 12, "pnpm install", [["node_modules", "node_modules", "JavaScript", 980], [".next", "Next.js (.next)", "JavaScript", 380]]),
+    project("habit-tracker", 6, "pnpm install", [["node_modules", "node_modules", "JavaScript", 1180], ["ios/Pods", "CocoaPods (Pods)", "Apple", 760]]),
     project("marmotte", 0, "", [["target", "Cargo (target)", "Rust", 3400]]),
   ];
 
@@ -89,17 +89,17 @@ export function mockOverview(roots: string[], ignore: string[] = []): Overview {
     awake: awake.filter((p) => !ignore.some((i) => p.root === i || p.root.startsWith(i + "/"))),
     sleeping: [
       {
-        project: `${root}/bad-pitch`,
-        name: "bad-pitch",
+        project: `${root}/old-portfolio`,
+        name: "old-portfolio",
         ecosystems: ["JavaScript"],
         sleptAt: now - 20 * day,
         freedBytes: 1240 * mb,
-        removed: [`${root}/bad-pitch/node_modules`, `${root}/bad-pitch/.next`],
+        removed: [`${root}/old-portfolio/node_modules`, `${root}/old-portfolio/.next`],
         trashed: [
-          { path: `${root}/bad-pitch/node_modules`, ticket: "/Users/demo/.Trash/node_modules" },
-          { path: `${root}/bad-pitch/.next`, ticket: "/Users/demo/.Trash/.next" },
+          { path: `${root}/old-portfolio/node_modules`, ticket: "/Users/demo/.Trash/node_modules" },
+          { path: `${root}/old-portfolio/.next`, ticket: "/Users/demo/.Trash/.next" },
         ],
-        wake: [{ cwd: `${root}/bad-pitch`, run: "pnpm install" }],
+        wake: [{ cwd: `${root}/old-portfolio`, run: "pnpm install" }],
         items: [
           { kind: "node_modules", label: "node_modules", sizeBytes: 980 * mb },
           { kind: "Next.js (.next)", label: ".next", sizeBytes: 260 * mb },
@@ -193,12 +193,12 @@ export function mockHistory(): HistorySummary {
   const events: HistorySummary["events"] = [
     { at: now - 2 * day, kind: "sleep", name: "old-monorepo", bytes: 1.0 * gb, auto: true },
     { at: now - 5 * day, kind: "toolchain", name: "Python 3.9.18 (pyenv)", bytes: 0.2 * gb },
-    { at: now - 9 * day, kind: "wake", name: "bad-pitch", bytes: 1.2 * gb },
+    { at: now - 9 * day, kind: "wake", name: "old-portfolio", bytes: 1.2 * gb },
     { at: now - 20 * day, kind: "cache", name: "Xcode DerivedData", bytes: 14.3 * gb },
     { at: now - 24 * day, kind: "docker", name: "Docker build cache", bytes: 6.1 * gb },
-    { at: now - 33 * day, kind: "sleep", name: "bad-pitch", bytes: 1.2 * gb },
+    { at: now - 33 * day, kind: "sleep", name: "old-portfolio", bytes: 1.2 * gb },
     { at: now - 47 * day, kind: "duplicate", name: "rush-v3.mov", bytes: 2.4 * gb },
-    { at: now - 70 * day, kind: "sleep", name: "seira", bytes: 0.7 * gb },
+    { at: now - 70 * day, kind: "sleep", name: "recipe-box", bytes: 0.7 * gb },
     { at: now - 75 * day, kind: "cache", name: "pnpm store", bytes: 9.8 * gb },
   ];
   const freed = events.filter((e) => e.kind !== "wake").reduce((s, e) => s + e.bytes, 0);
