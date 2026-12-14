@@ -1,0 +1,50 @@
+name: Publish CLI
+
+# Publishes marmotte-cli to npm when a release is published (draft → published), from that tag.
+# No npm token anywhere: npm trusts this workflow through OIDC ("trusted publishing"), and adds
+# a provenance statement that links the package to this commit.
+#
+# Set up once, by the package owner on npmjs.com: marmotte-cli → Settings → Trusted publishing →
+# GitHub Actions, user `paule624`, repository `marmotte`, workflow `publish-cli.yml`.
+# The first version has to be published by hand (the package must exist to set this up).
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install -g npm@latest
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - name: Skip a version npm already has
+        id: check
+        run: |
+          v=$(node -p "require('./cli/package.json').version")
+          tag="${{ github.event.release.tag_name }}"
+          if [ -n "$tag" ] && [ "$tag" != "v$v" ]; then
+            echo "::warning::release $tag, but cli/package.json says $v: bump it with the app (CONTRIBUTING.md)"
+          fi
+          if npm view "marmotte-cli@$v" version > /dev/null 2>&1; then
+            echo "marmotte-cli@$v is already on npm: nothing to publish"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.check.outputs.skip != 'true'
+        run: pnpm build:cli && node cli/dist/bin.js --version && npm publish ./cli
