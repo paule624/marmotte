@@ -8,10 +8,16 @@ import { defaultScanOptions, distinctRoots, isIgnored, scanCaches, scanProjects,
 import { Burrow, purgeTrash, sleep, undoSleep, wake, wakePlan, type SleepRecord, type WakeCommand } from "./sleep";
 import { now, path, type Sys, toPosix } from "./sys";
 import { removeToolchain, toolchains, type ToolchainItem } from "./toolchains";
+import { aiReport, removeAiVersion, type AiReport } from "./ai";
 import { History, type EventKind, type HistorySummary } from "./history";
 
 export interface ProjectView extends Project {
   wake: WakeCommand[];
+}
+
+/** The AI tab: tools, old versions, conversations, and the caches of `rules/ai.toml`. */
+export interface AiOverview extends AiReport {
+  caches: Finding[];
 }
 
 export interface Overview {
@@ -24,6 +30,7 @@ export interface Overview {
   caches: Finding[];
   dockerPantry: DockerPantryItem[];
   toolchains: ToolchainItem[];
+  ai: AiOverview;
   dirsVisited: number;
 }
 
@@ -84,10 +91,11 @@ export class Engine {
 
     const awake: ProjectView[] = [];
     for (const p of projects) awake.push({ ...p, wake: await wakePlan(this.sys, p) });
-    const [caches, docker, tools] = await Promise.all([
+    const [caches, docker, tools, ai] = await Promise.all([
       scanCaches(this.sys),
       dockerPantry(this.sys),
       toolchains(this.sys, this.nodeVersionFiles, this.venvHomes),
+      aiReport(this.sys),
     ]);
     this.lastPantry = { caches: caches.findings, docker, tools };
     return {
@@ -95,9 +103,10 @@ export class Engine {
       ignore,
       awake,
       sleeping: burrow.records,
-      caches: caches.findings,
+      caches: caches.findings.filter((f) => f.section !== "ai"),
       dockerPantry: docker,
       toolchains: tools,
+      ai: { ...ai, caches: caches.findings.filter((f) => f.section === "ai") },
       dirsVisited,
     };
   }
@@ -193,6 +202,12 @@ export class Engine {
     await emptyDockerPantry(this.sys, id);
     const d = this.lastPantry.docker.find((x) => x.id === id);
     await this.log("docker", id === "build-cache" ? "Docker build cache" : "Docker images", d?.reclaimableBytes ?? 0);
+  }
+
+  /** An old Claude Code version: checked again before it goes. */
+  async removeAiVersion(id: string, permanent: boolean): Promise<void> {
+    const v = await removeAiVersion(this.sys, id, permanent);
+    await this.log("toolchain", `${v.tool} ${v.label}`, v.sizeBytes);
   }
 
   findDuplicates(roots: string[], ignore: string[] = [], onProgress: (files: number) => void = () => {}): Promise<DuplicateReport> {

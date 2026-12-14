@@ -1,0 +1,93 @@
+# AI assistants, local models and coding agents: what they leave on disk.
+# Shown in the AI tab (section = "ai"), not in the Pantry. See rules/README.md.
+# `ecosystem` is the tool's name: the AI tab groups by it.
+#
+# Not here, on purpose: conversations (~/.claude/projects, ~/.codex/sessions…) are history, not
+# caches, and Claude Code keeps its memory next to them. The AI tab only shows their size.
+
+[[cache]]
+id = "claude-desktop-cache"
+name = "Claude Desktop cache"
+ecosystem = "Claude Desktop"
+paths = ["~/Library/Application Support/Claude/Cache", "~/AppData/Roaming/Claude/Cache"]
+os = ["macos", "windows"]
+safety = "safe"
+regenerate = "Rebuilt by Claude Desktop"
+section = "ai"
+
+[[cache]]
+id = "claude-desktop-code-cache"
+name = "Claude Desktop code cache"
+ecosystem = "Claude Desktop"
+paths = ["~/Library/Application Support/Claude/Code Cache", "~/AppData/Roaming/Claude/Code Cache"]
+os = ["macos", "windows"]
+safety = "safe"
+regenerate = "Rebuilt by Claude Desktop"
+section = "ai"
+
+[[cache]]
+id = "claude-desktop-vm"
+name = "Claude Desktop virtual machine"
+ecosystem = "Claude Desktop"
+paths = ["~/Library/Application Support/Claude/vm_bundles"]
+os = ["macos"]
+safety = "caution"
+regenerate = "Downloaded again by Claude Desktop (several GB) the next time Cowork or a local agent needs it"
+section = "ai"
+
+[[cache]]
+id = "cursor-cache"
+name = "Cursor cache"
+ecosystem = "Cursor"
+paths = [
+  "~/Library/Application Support/Cursor/Cache",
+  "~/Library/Application Support/Cursor/CachedData",
+  "~/.config/Cursor/Cache",
+  "~/.config/Cursor/CachedData",
+  "~/AppData/Roaming/Cursor/Cache",
+  "~/AppData/Roaming/Cursor/CachedData",
+]
+os = ["macos", "linux", "windows"]
+safety = "safe"
+regenerate = "Rebuilt by Cursor"
+section = "ai"
+
+[[cache]]
+id = "ollama-models"
+name = "Ollama models"
+ecosystem = "Ollama"
+paths = ["~/.ollama/models"]
+os = ["macos", "linux", "windows"]
+safety = "caution"
+regenerate = "`ollama pull <model>` downloads them again; a model made with `ollama create` cannot be"
+section = "ai"
+
+[[cache]]
+id = "lm-studio-models"
+name = "LM Studio models"
+ecosystem = "LM Studio"
+paths = ["~/.lmstudio/models", "~/.cache/lm-studio/models"]
+os = ["macos", "linux", "windows"]
+safety = "caution"
+regenerate = "Downloaded again from LM Studio's Discover tab"
+section = "ai"
+
+[[cache]]
+id = "huggingface-hub"
+name = "Hugging Face models"
+ecosystem = "Hugging Face"
+paths = ["~/.cache/huggingface/hub"]
+os = ["macos", "linux", "windows"]
+safety = "caution"
+regenerate = "Downloaded again by the libraries that use them (gated models need your token)"
+section = "ai"
+
+[[cache]]
+id = "antigravity-recordings"
+name = "Antigravity browser recordings"
+ecosystem = "Gemini CLI / Antigravity"
+paths = ["~/.gemini/antigravity/browser_recordings"]
+os = ["macos", "linux", "windows"]
+safety = "caution"
+regenerate = "Cannot be regenerated: videos of the agent's past browser sessions"
+section = "ai"
