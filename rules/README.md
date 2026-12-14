@@ -38,6 +38,7 @@ paths = ["~/Library/Developer/Xcode/DerivedData"]
 os = ["macos"]                 # macos, linux, android, windows; empty = everywhere
 safety = "safe"
 regenerate = "Rebuilt by Xcode"
+section = "pantry"             # optional: "pantry" (default) or "ai" for the AI tab (rules/ai.toml)
 ```
 
 ## What makes a good recipe

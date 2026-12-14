@@ -1,9 +1,13 @@
 import { parse } from "smol-toml";
 import projectsToml from "../../rules/projects.toml?raw";
 import cachesToml from "../../rules/caches.toml?raw";
+import aiToml from "../../rules/ai.toml?raw";
 import { path, type Sys } from "./sys";
 
 export type Safety = "safe" | "caution";
+
+/** Where a shared cache is shown: the Pantry, or the AI tab (assistants, models, agents). */
+export type Section = "pantry" | "ai";
 
 /** One way to bring a Leftover back. The first step whose `if` file exists wins. */
 export interface WakeStep {
@@ -37,6 +41,7 @@ export interface CacheRule {
   os: string[];
   safety: Safety;
   regenerate: string;
+  section: Section;
 }
 
 export interface Rules {
@@ -45,7 +50,7 @@ export interface Rules {
 }
 
 /** Built-in Recipes. Add a file here when you add one to `/rules`. */
-const BUILTIN = [projectsToml, cachesToml];
+const BUILTIN = [projectsToml, cachesToml, aiToml];
 
 type Raw = Record<string, unknown>;
 const strs = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
@@ -79,6 +84,7 @@ export function parseRules(sources: string[]): Rules {
         os: strs(r.os),
         safety: r.safety as Safety,
         regenerate: String(r.regenerate),
+        section: (r.section ?? "pantry") as Section,
       });
     }
   }
@@ -89,6 +95,9 @@ export function parseRules(sources: string[]): Rules {
   }
   for (const r of [...all.projects, ...all.caches]) {
     if (r.safety !== "safe" && r.safety !== "caution") throw new Error(`invalid safety in recipe ${r.id}`);
+  }
+  for (const r of all.caches) {
+    if (r.section !== "pantry" && r.section !== "ai") throw new Error(`invalid section in recipe ${r.id}`);
   }
   return all;
 }

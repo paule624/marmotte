@@ -1,5 +1,5 @@
 import type { HistorySummary } from "./core/history";
-import type { DuplicateReport, Finding, Overview, Project } from "./api";
+import type { AiOverview, DuplicateReport, Finding, Overview, Project } from "./api";
 
 /** Fake data used when the UI runs outside Tauri, so the front can be worked on in a browser. */
 export function mockOverview(roots: string[], ignore: string[] = []): Overview {
@@ -123,7 +123,49 @@ export function mockOverview(roots: string[], ignore: string[] = []): Overview {
       { id: "android:/Users/demo/Library/Android/sdk/system-images/android-33/google_apis/arm64-v8a", kind: "android-image", label: "Android 33 · google_apis · arm64-v8a", manager: "Android SDK", sizeBytes: 2_900 * mb, count: 1 },
       { id: "simulators:unavailable", kind: "unavailable-simulators", label: "7", manager: "Xcode", sizeBytes: 6_300 * mb, count: 7 },
     ],
+    ai: mockAi(),
     dirsVisited: 48_213,
+  };
+}
+
+/** The AI tab of the demo: sizes close to a real Mac that uses Claude Code every day. */
+function mockAi(): AiOverview {
+  const mb = 1024 * 1024;
+  const now = Math.floor(Date.now() / 1000);
+  const home = "/Users/demo";
+  const appSupport = `${home}/Library/Application Support`;
+  const aiCache = (ruleId: string, ruleName: string, ecosystem: string, path: string, size: number, safety: "safe" | "caution", hint: string): Finding => ({
+    path, kind: "cache", ruleId, ruleName, ecosystem, safety, section: "ai", hint, project: path, sizeBytes: size * mb, lastModified: now - 86_400,
+  });
+  const version = (v: string, size: number) => ({
+    id: `claude-code:${home}/.local/share/claude/versions/${v}`, tool: "Claude Code", label: v,
+    path: `${home}/.local/share/claude/versions/${v}`, sizeBytes: size * mb,
+  });
+  const tools = [
+    { name: "Claude Desktop", paths: [`${appSupport}/Claude`], sizeBytes: 14_100 * mb },
+    { name: "Ollama", paths: [`${home}/.ollama`], sizeBytes: 9_400 * mb },
+    { name: "Claude Code", paths: [`${home}/.claude`, `${home}/.local/share/claude`], sizeBytes: 5_000 * mb },
+    { name: "Gemini CLI / Antigravity", paths: [`${home}/.gemini`], sizeBytes: 1_500 * mb },
+    { name: "Cursor", paths: [`${home}/.cursor`, `${appSupport}/Cursor`], sizeBytes: 1_200 * mb },
+  ];
+  return {
+    tools,
+    totalBytes: tools.reduce((s, t) => s + t.sizeBytes, 0),
+    versions: [version("2.1.332", 384), version("2.1.333", 398), version("2.1.334", 401), version("2.1.335", 404), version("2.1.336", 410), version("2.1.337", 412)],
+    conversations: [
+      { tool: "Claude Code", path: `${home}/.claude/projects`, sizeBytes: 1_500 * mb, sessions: 321, keepDays: 30, older: 64 },
+      { tool: "Antigravity", path: `${home}/.gemini/antigravity/conversations`, sizeBytes: 208 * mb, sessions: null, keepDays: null, older: null },
+    ],
+    caches: [
+      aiCache("claude-desktop-vm", "Claude Desktop virtual machine", "Claude Desktop", `${appSupport}/Claude/vm_bundles`, 11_000, "caution",
+        "Downloaded again by Claude Desktop (several GB) the next time Cowork or a local agent needs it"),
+      aiCache("ollama-models", "Ollama models", "Ollama", `${home}/.ollama/models`, 9_300, "caution",
+        "`ollama pull <model>` downloads them again; a model made with `ollama create` cannot be"),
+      aiCache("antigravity-recordings", "Antigravity browser recordings", "Gemini CLI / Antigravity", `${home}/.gemini/antigravity/browser_recordings`, 1_000, "caution",
+        "Cannot be regenerated: videos of the agent's past browser sessions"),
+      aiCache("claude-desktop-cache", "Claude Desktop cache", "Claude Desktop", `${appSupport}/Claude/Cache`, 826, "safe", "Rebuilt by Claude Desktop"),
+      aiCache("claude-desktop-code-cache", "Claude Desktop code cache", "Claude Desktop", `${appSupport}/Claude/Code Cache`, 212, "safe", "Rebuilt by Claude Desktop"),
+    ],
   };
 }
 
