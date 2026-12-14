@@ -65,8 +65,12 @@ export class Engine {
     return Burrow.open(this.sys, file);
   }
 
-  /** Projects that could sleep under `roots` (except `ignore`d folders), projects asleep, and the Pantry. */
-  async overview(roots: string | string[], ignore: string[] = [], onProgress: (dirs: number) => void = () => {}): Promise<Overview> {
+  /**
+   * Projects that could sleep under `roots` (except `ignore`d folders), projects asleep, and the
+   * Pantry. `pantry: false` skips sizing the Pantry and the AI tools (its lists come back empty):
+   * the projects alone are much faster.
+   */
+  async overview(roots: string | string[], ignore: string[] = [], onProgress: (dirs: number) => void = () => {}, opts: { pantry?: boolean } = {}): Promise<Overview> {
     const scanned = distinctRoots(typeof roots === "string" ? [roots] : roots).filter((r) => !isIgnored(r, ignore));
     const grouped = [];
     const nodeVersionFiles: string[] = [];
@@ -91,12 +95,14 @@ export class Engine {
 
     const awake: ProjectView[] = [];
     for (const p of projects) awake.push({ ...p, wake: await wakePlan(this.sys, p) });
-    const [caches, docker, tools, ai] = await Promise.all([
-      scanCaches(this.sys),
-      dockerPantry(this.sys),
-      toolchains(this.sys, this.nodeVersionFiles, this.venvHomes),
-      aiReport(this.sys),
-    ]);
+    const [caches, docker, tools, ai] = opts.pantry === false
+      ? [{ findings: [] as Finding[] }, [], [], { tools: [], totalBytes: 0, versions: [], conversations: [] } satisfies AiReport]
+      : await Promise.all([
+          scanCaches(this.sys),
+          dockerPantry(this.sys),
+          toolchains(this.sys, this.nodeVersionFiles, this.venvHomes),
+          aiReport(this.sys),
+        ]);
     this.lastPantry = { caches: caches.findings, docker, tools };
     return {
       roots: scanned,

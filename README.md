@@ -81,6 +81,21 @@ Demo data. Screens taken from `pnpm dev`, which runs the interface in a browser 
 | Android | 🧪 experimental: shared storage only ("All files access" permission), no Trash. See [ADR 0001](docs/adr/0001-tauri-v2-with-a-separate-rust-core.md) |
 | Windows | 🧪 new in v0.6: Recycle Bin, caches in `AppData`, wake commands run in PowerShell |
 
+## Command line
+
+The same engine runs in a terminal, with Node 20 or later, without installing the app:
+
+```bash
+npx marmotte-cli ai             # what Claude Code, Cursor, Ollama… take on disk
+npx marmotte-cli ~/dev          # idle projects under ~/dev
+npx marmotte-cli sleep ~/dev/old-app
+npx marmotte-cli wake old-app   # pnpm install, uv sync… run for you
+```
+
+`marmotte-cli --help` lists every command. Nothing is removed without a preview and a question; `--yes` skips the question, `--json` gives output for scripts. The app and the command line share the same list of projects asleep.
+
+**For coding agents** (Claude Code and others): no MCP server needed. An agent runs `marmotte-cli … --json` in its shell, or writes a short script against the library (`import { Engine, nodeSys } from "marmotte-cli"`), which keeps big results out of its context. [`cli/SKILL.md`](cli/SKILL.md) tells it how.
+
 ## Run it locally
 
 You need [Rust](https://rustup.rs), Node 22+, pnpm, and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your OS.
@@ -90,6 +105,7 @@ pnpm install
 pnpm tauri dev              # the app
 pnpm dev                    # the UI alone, in a browser, with demo data
 pnpm test                   # the engine's tests (Node, no Tauri needed)
+pnpm build:cli              # the command line, in cli/dist
 ```
 
 ## Architecture
