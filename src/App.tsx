@@ -15,6 +15,7 @@ import { lang, t } from "./i18n";
 import { Marmot } from "./Marmot";
 import { Pantry } from "./Pantry";
 import { Ai } from "./Ai";
+import { Settings } from "./Settings";
 import { checkUpdate, launchAtLogin, newlyReady, notify, onTrayAction, setLaunchAtLogin, setTrayMenu, type TrayEntry, type Update } from "./desktop";
 import { loadPrefs, matches, savePrefs } from "./prefs";
 import { ProjectCard } from "./ProjectCard";
@@ -39,6 +40,7 @@ export default function App() {
   const [data, setData] = useState<Overview | null>(null);
   const [scanning, setScanning] = useState<number | null>(null);
   const [tab, setTab] = useState<Tab>("awake");
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [threshold, setThreshold] = useState(prefs.threshold);
   const [sortBy, setSortBy] = useState<"size" | "age">(prefs.sortBy);
   const [permanent, setPermanent] = useState(prefs.permanent);
@@ -493,6 +495,12 @@ export default function App() {
           <button className="primary" onClick={() => runScan()} disabled={scanning != null || !roots.length}>
             {scanning != null ? t().folders(num(scanning)) : data ? t().rescan : t().find}
           </button>
+          <button className="icon-btn" onClick={() => setSettingsOpen(true)} title={t().settings} aria-label={t().settings}>
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" fill="none" stroke="currentColor" strokeWidth="1.7" />
+              <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+            </svg>
+          </button>
         </div>
       </header>
 
@@ -611,29 +619,16 @@ export default function App() {
 
       {data && (
         <footer className="bottom small muted">
-          <label><input type="checkbox" checked={permanent} onChange={(e) => setPermanent(e.target.checked)} /> {t().permanent}</label>
-          {inTauri && (
-            <label>
-              <input type="checkbox" checked={autoSleep.on} onChange={(e) => setAutoSleep((a) => ({ ...a, on: e.target.checked }))} /> {t().autoSleep}{" "}
-              <select value={autoSleep.days} onChange={(e) => setAutoSleep((a) => ({ ...a, days: Number(e.target.value) }))}>
-                {[90, 180, 365].map((d) => <option key={d} value={d}>{t().months(d / 30)}</option>)}
-              </select>
-            </label>
-          )}
-          {inTauri && !permanent && (
-            <label>
-              {t().emptyTrash}{" "}
-              <select value={trashDays} onChange={(e) => setTrashDays(Number(e.target.value))}>
-                {[7, 30, 90].map((d) => <option key={d} value={d}>{t().afterDays(d)}</option>)}
-                <option value={0}>{t().never}</option>
-              </select>
-            </label>
-          )}
-          {atLogin != null && (
-            <label><input type="checkbox" checked={atLogin} onChange={(e) => toggleLaunchAtLogin(e.target.checked)} /> {t().launchAtLogin}</label>
-          )}
+          {permanent ? (
+            <button type="button" className="link warn" onClick={() => setSettingsOpen(true)}>{t().permanentOn}</button>
+          ) : <span />}
           <span>{t().scanned(num(data.dirsVisited))}</span>
         </footer>
+      )}
+      {settingsOpen && (
+        <Settings permanent={permanent} onPermanent={setPermanent} desktop={inTauri}
+          autoSleep={autoSleep} onAutoSleep={setAutoSleep} trashDays={trashDays} onTrashDays={setTrashDays}
+          atLogin={atLogin} onAtLogin={toggleLaunchAtLogin} onClose={() => setSettingsOpen(false)} />
       )}
     </div>
   );
